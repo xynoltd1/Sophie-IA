@@ -3,6 +3,40 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.28.0] — 2026-11-30 — La santé lisait Vercel, l'application lisait la base
+
+La console des intégrations annonce que les clés saisies l'emportent sur les
+variables de Vercel. C'est ce que fait `secret()` : base d'abord, environnement
+en secours. La santé, elle, ne regardait que l'environnement.
+
+Résultat sur l'écran : une clé enregistrée le 5 novembre, avec son empreinte
+affichée juste en dessous, et une pastille rouge « Non configuré » au-dessus.
+L'écran envoyait chercher sur Vercel une variable dont l'application n'avait
+plus besoin.
+
+Deux vérités sur la même clé, encore. Celle qui compte est celle que le code
+exécute.
+
+`santeIntegrations` consulte désormais les secrets enregistrés et les réglages
+du fournisseur avant de déclarer une variable manquante. Les champs qui n'ont
+pas de case dans la console restent exigés dans l'environnement — c'est le cas
+du secret de signature des webhooks, et c'est voulu : il protège l'entrée, il
+ne doit pas pouvoir être changé depuis l'intérieur. Un test interdit qu'il
+devienne réglable.
+
+### Ce que l'écran dit maintenant, pour cette installation
+
+- **SMS** passe de « Non configuré » à configuré : l'opérateur, le jeton et le
+  numéro expéditeur sont en base depuis le 5 novembre. Le compte opérateur
+  manquait depuis le début du projet ; il ne manque plus.
+- **Zeli Voice** ne réclame plus que deux variables, les vraies :
+  `VOICE_PROVIDER` et `VOICE_WEBHOOK_SECRET`.
+
+### Vérifications
+
+568 tests passent, 22 sautés. Typecheck, lint, build propres. Audit sans
+constat. **Aucune migration.**
+
 ## [0.27.1] — 2026-11-27 — La région de la base, et plus aucun blanc
 
 Relevée dans les réglages du projet de production : `eu-west-1`, Irlande.

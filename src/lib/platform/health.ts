@@ -7,6 +7,7 @@ import {
   type IntegrationEntry,
 } from "@/lib/providers/status";
 import { fournisseur } from "@/lib/config/catalogue";
+import { etatSecrets, reglages } from "@/lib/config/platform";
 
 /**
  * Santé réelle d'une intégration.
@@ -114,8 +115,55 @@ function action(
   }
 }
 
+/**
+ * Les variables qu'une configuration enregistrée dans la base rend inutiles.
+ *
+ * La console des intégrations annonce que les clés saisies l'emportent sur
+ * les variables de Vercel, et c'est ce que fait `secret()` : base d'abord,
+ * environnement en secours. Mais la santé, elle, ne lisait que
+ * l'environnement. Une clé enregistrée depuis six semaines s'affichait donc
+ * « Non configuré », et l'écran envoyait chercher sur Vercel une variable
+ * dont l'application n'avait plus besoin.
+ *
+ * Deux vérités sur la même clé, comme ailleurs dans ce projet. Celle qui
+ * compte est celle que le code exécute.
+ */
+async function variablesCouvertesParLaBase(cle: string): Promise<Set<string>> {
+  const couvertes = new Set<string>();
+  const catalogue = fournisseur(cle);
+  if (!catalogue) return couvertes;
+
+  const [secrets, valeurs] = await Promise.all([
+    etatSecrets(),
+    reglages<Record<string, unknown>>(cle, {}),
+  ]);
+
+  const secretsDuFournisseur = new Set(
+    secrets.filter((s) => s.provider === cle).map((s) => s.field),
+  );
+
+  for (const champ of catalogue.champs) {
+    if (!champ.variableEnv) continue;
+
+    const rempli = champ.secret
+      ? secretsDuFournisseur.has(champ.cle)
+      : String(valeurs[champ.cle] ?? "").trim().length > 0;
+
+    if (rempli) couvertes.add(champ.variableEnv);
+  }
+
+  return couvertes;
+}
+
 export async function santeIntegrations(): Promise<SanteIntegration[]> {
   const supabase = await createServerSupabase();
+
+  const couverture = new Map<string, Set<string>>();
+  await Promise.all(
+    INTEGRATIONS.map(async (entry) => {
+      couverture.set(entry.key, await variablesCouvertesParLaBase(entry.key));
+    }),
+  );
 
   const [controles, erreurs] = await Promise.all([
     supabase.rpc("integration_health"),
@@ -151,7 +199,10 @@ export async function santeIntegrations(): Promise<SanteIntegration[]> {
   }
 
   return INTEGRATIONS.map((entry) => {
-    const manquantes = missingEnvFor(entry.key);
+    const couvertes = couverture.get(entry.key) ?? new Set<string>();
+    const manquantes = missingEnvFor(entry.key).filter(
+      (nom) => !couvertes.has(nom),
+    );
     const controle = parIntegration.get(entry.key);
     const catalogue = fournisseur(entry.key);
 
