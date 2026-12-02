@@ -3,6 +3,48 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.29.0] — 2026-12-02 — Zeli ne pouvait pas être activée
+
+Le défaut le plus grave trouvé jusqu'ici, et il touchait **tous les clients**,
+pas une installation.
+
+### Ce qui se passait
+
+`sophie_configurations.is_active` vaut `false` par défaut en base. L'onboarding
+écrivait `answer_mode` — « toujours », « quand je ne réponds pas » — mais ne
+touchait jamais à `is_active`. Et aucun écran de l'application ne l'exposait.
+
+Donc, après une inscription complète et correcte, Zeli ne décrochait jamais.
+Le bandeau affichait « Zeli en pause » et renvoyait vers un écran où **rien ne
+permettait de la réveiller**. Un bouton qui promet une action inexistante est
+pire qu'un bouton absent.
+
+Au téléphone, l'appelant entendait « l'assistante téléphonique n'est pas activée
+sur cette ligne ». La phrase était juste. Elle ne disait simplement pas que
+personne ne pouvait rien y faire.
+
+### La correction
+
+Deux colonnes disaient la même chose. L'artisan n'a plus qu'une question :
+**quand Zeli décroche**. « Jamais » est la pause. Les deux colonnes restent —
+pas de migration — mais elles sont écrites ensemble, par le même code.
+
+- `src/lib/sophie/reponse.ts` — les quatre modes et la règle unique
+  `repondAuTelephone`.
+- Un formulaire sur `/app/sophie`, là où le bandeau « Zeli en pause » menait
+  déjà. Le réglage du mode de réponse, jusque-là accessible seulement pendant
+  l'inscription, l'est maintenant à tout moment.
+- L'onboarding écrit les deux colonnes.
+
+Un test parcourt tout `src/` et exige que tout code qui **écrit**
+`answer_mode` écrive aussi `is_active`. Lire l'un sans l'autre reste permis ;
+l'écrire seul est la panne, et elle ne peut plus revenir par une route neuve.
+
+### Vérifications
+
+580 tests passent, 22 sautés. Typecheck, lint, build propres. Audit sans
+constat. **Aucune migration.**
+
 ## [0.28.2] — 2026-12-02 — Un webhook refusé laisse enfin une trace
 
 Au premier vrai appel, l'appelant a entendu un message d'erreur en anglais,

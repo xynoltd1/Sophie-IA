@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireOrganization } from "@/lib/auth/session";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { repondAuTelephone } from "@/lib/sophie/reponse";
 
 const schema = z
   .object({
@@ -52,6 +53,10 @@ export async function savePhoneRules(
     .from("sophie_configurations")
     .update({
       answer_mode: parsed.data.answerMode,
+      // Les deux colonnes, ensemble. Écrire le mode sans activer laissait
+      // Zeli muette après une inscription pourtant complète : « toujours »
+      // en base, et `is_active` resté à `false` par défaut.
+      is_active: repondAuTelephone(parsed.data.answerMode),
       transfer_number: parsed.data.transferNumber || null,
     })
     .eq("organization_id", orgId);

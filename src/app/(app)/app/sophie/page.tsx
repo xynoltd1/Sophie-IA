@@ -11,6 +11,8 @@ import {
   modelePourMoment,
   momentDeLaJournee,
 } from "@/lib/sophie/greeting";
+import type { ModeReponse } from "@/lib/sophie/reponse";
+import { FormulaireReponse } from "./reponse-form";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Zeli — Zelicall" };
@@ -30,7 +32,7 @@ export default async function ZeliPage() {
     supabase
       .from("sophie_configurations")
       .select(
-        "assistant_name, spoken_name, greeting, greeting_morning, greeting_evening",
+        "assistant_name, spoken_name, greeting, greeting_morning, greeting_evening, answer_mode, transfer_number",
       )
       .eq("organization_id", org.organization_id)
       .maybeSingle(),
@@ -65,6 +67,11 @@ export default async function ZeliPage() {
             : `Les appels arrivent sur le ${ligne.numero ?? "numéro relié"}.`}
         </p>
       </Sheet>
+
+      <FormulaireReponse
+        mode={(config?.answer_mode as ModeReponse) ?? "OFF"}
+        transfert={config?.transfer_number ?? null}
+      />
 
       <section>
         <SectionTitle>Réglages</SectionTitle>
