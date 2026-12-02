@@ -34,6 +34,16 @@ export interface IntegrationEntry {
   blockedBy?: string;
   /** Variables d'environnement requises pour que l'intégration fonctionne. */
   requiredEnv: string[];
+  /**
+   * Anciens noms sous lesquels des contrôles ont été enregistrés.
+   *
+   * La console nomme cette intégration « ai », ce registre la nommait
+   * « ai-postcall ». La carte ne trouvait donc jamais son état et s'affichait
+   * « Indisponible » même entièrement configurée, et ses tests datés
+   * n'apparaissaient nulle part. Renommer sans garder l'ancien nom aurait
+   * effacé l'historique déjà écrit.
+   */
+  aliasesHistorique?: string[];
   notes?: string;
 }
 
@@ -122,7 +132,8 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
       "expirent, d'où le rapatriement immédiat dans le webhook.",
   },
   {
-    key: "ai-postcall",
+    key: "ai",
+    aliasesHistorique: ["ai-postcall"],
     label: "Résumé et extraction après appel",
     status: "BLOCKED_EXTERNAL_CONFIG",
     blockedBy:

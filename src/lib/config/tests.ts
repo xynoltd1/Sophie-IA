@@ -2,6 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { reglages, secret } from "./platform";
+import { adresseApi, modeleParDefaut } from "@/lib/providers/ai/adresses";
 
 /**
  * Tests de connexion aux fournisseurs.
@@ -64,11 +65,13 @@ async function appeler(url: string, init: RequestInit): Promise<Response> {
 async function testerAI(): Promise<ResultatTest> {
   const config = await reglages("ai", {
     provider: process.env.AI_PROVIDER?.trim().toLowerCase() || "mock",
-    model: process.env.AI_MODEL?.trim() || "gpt-4.1-mini",
-    base_url: process.env.AI_BASE_URL?.trim() || "https://api.openai.com/v1",
+    model: process.env.AI_MODEL?.trim() || "",
+    base_url: process.env.AI_BASE_URL?.trim() || "",
   });
 
-  if (String(config.provider) === "mock") {
+  const fournisseur = String(config.provider ?? "mock").toLowerCase();
+
+  if (fournisseur === "mock") {
     return {
       ok: false,
       message:
@@ -91,7 +94,7 @@ async function testerAI(): Promise<ResultatTest> {
     // client : son contenu appartient à l'artisan et à son appelant, et un
     // test n'est pas une raison de l'envoyer à un fournisseur.
     const reponse = await appeler(
-      `${String(config.base_url)}/chat/completions`,
+      `${adresseApi(fournisseur, config.base_url)}/chat/completions`,
       {
         method: "POST",
         headers: {
@@ -99,7 +102,7 @@ async function testerAI(): Promise<ResultatTest> {
           authorization: `Bearer ${cle}`,
         },
         body: JSON.stringify({
-          model: String(config.model),
+          model: modeleParDefaut(fournisseur, config.model),
           max_tokens: 20,
           messages: [
             {

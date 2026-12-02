@@ -3,6 +3,46 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.28.1] — 2026-12-02 — « Failed to parse URL from /chat/completions »
+
+Trois défauts de la même famille, trouvés en configurant Mistral sur la
+production : deux noms, ou deux valeurs, pour une seule chose.
+
+### L'adresse de l'API
+
+Elle était décrite à trois endroits qui ne s'accordaient pas. La valeur de
+secours du code pointait sur OpenAI, l'exemple affiché dans la console pointait
+sur Mistral, et la base pouvait contenir une chaîne vide.
+
+Cette chaîne vide l'emportait. `reglages()` applique son défaut quand la clé
+est **absente**, pas quand elle est **vide** : enregistrer le formulaire avec
+la case « Adresse de l'API » laissée vide écrivait `""`, et la requête partait
+sur `/chat/completions` — une adresse relative que `fetch` refuse.
+
+Et le défaut, s'il s'était appliqué, aurait été faux : une clé Mistral envoyée
+chez OpenAI est refusée comme une clé invalide. Une panne aurait remplacé
+l'autre.
+
+`src/lib/providers/ai/adresses.ts` porte désormais une seule table, lue par le
+moteur et par le test. Une case vide est une absence, pas un choix, et le
+défaut suit le fournisseur choisi. Même traitement pour le modèle.
+
+### Le nom de l'intégration
+
+La console la nomme `ai`, le registre de santé la nommait `ai-postcall`. La
+carte ne trouvait donc jamais son état : elle affichait « Indisponible » même
+entièrement configurée, et ses tests datés n'apparaissaient nulle part.
+
+Le registre dit `ai`. L'ancien nom reste déclaré en alias d'historique, pour ne
+pas effacer les contrôles déjà enregistrés sous lui. Un test exige que chaque
+intégration testable de la console existe dans le registre de santé — c'est
+cette correspondance qui manquait, et rien ne la vérifiait.
+
+### Vérifications
+
+574 tests passent, 22 sautés. Typecheck, lint, build propres. Audit sans
+constat. **Aucune migration.**
+
 ## [0.28.0] — 2026-11-30 — La santé lisait Vercel, l'application lisait la base
 
 La console des intégrations annonce que les clés saisies l'emportent sur les

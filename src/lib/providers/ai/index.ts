@@ -4,6 +4,7 @@ import { MockAIProvider } from "./mock";
 import { OpenAICompatibleProvider } from "./openai";
 import type { AIProvider } from "./types";
 import { reglages, secret } from "@/lib/config/platform";
+import { adresseApi, modeleParDefaut } from "./adresses";
 
 export type { AIProvider, AICompletionRequest, AICompletionResult } from "./types";
 
@@ -32,8 +33,8 @@ export type { AIProvider, AICompletionRequest, AICompletionResult } from "./type
 export async function aiProvider(): Promise<AIProvider> {
   const config = await reglages("ai", {
     provider: process.env.AI_PROVIDER?.trim().toLowerCase() || "mock",
-    model: process.env.AI_MODEL?.trim() || "gpt-4.1-mini",
-    base_url: process.env.AI_BASE_URL?.trim() || "https://api.openai.com/v1",
+    model: process.env.AI_MODEL?.trim() || "",
+    base_url: process.env.AI_BASE_URL?.trim() || "",
   });
 
   const cle = await secret("ai", "api_key", "AI_API_KEY");
@@ -41,10 +42,12 @@ export async function aiProvider(): Promise<AIProvider> {
   const fournisseur = String(config.provider ?? "mock").toLowerCase();
   if (fournisseur === "mock" || !cle) return new MockAIProvider();
 
+  // L'adresse et le modèle viennent de la table unique : une case laissée
+  // vide dans la console est une absence, pas un choix.
   return new OpenAICompatibleProvider(
     cle,
-    String(config.model),
-    String(config.base_url),
+    modeleParDefaut(fournisseur, config.model),
+    adresseApi(fournisseur, config.base_url),
     fournisseur,
   );
 }

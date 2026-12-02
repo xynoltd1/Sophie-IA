@@ -203,7 +203,11 @@ export async function santeIntegrations(): Promise<SanteIntegration[]> {
     const manquantes = missingEnvFor(entry.key).filter(
       (nom) => !couvertes.has(nom),
     );
-    const controle = parIntegration.get(entry.key);
+    const controle =
+      parIntegration.get(entry.key) ??
+      (entry.aliasesHistorique ?? [])
+        .map((ancien) => parIntegration.get(ancien))
+        .find(Boolean);
     const catalogue = fournisseur(entry.key);
 
     const dernierSucces = controle?.last_ok ?? null;
