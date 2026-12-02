@@ -15,6 +15,7 @@ import {
   noterEchangeReussi,
   signalerErreurFournisseur,
 } from "@/lib/platform/errors";
+import { consignerRefusWebhook } from "@/lib/providers/voice/authentification";
 
 export const dynamic = "force-dynamic";
 // 60 secondes, et non 30 : ce webhook rapatrie maintenant le fichier audio,
@@ -55,15 +56,25 @@ export async function POST(request: NextRequest) {
   const provider = new VapiVoiceProvider();
 
   let authentique = false;
+  let causeRefus: unknown = null;
   try {
     authentique = provider.verifyRequest({ rawBody, headers });
-  } catch {
+  } catch (cause) {
     authentique = false;
+    causeRefus = cause;
   }
 
   // Ici, et seulement ici, on refuse avec un code d'erreur : une requête non
   // authentifiée n'est pas un événement mal formé, c'est quelqu'un d'autre.
   if (!authentique) {
+    // Un refus se consigne : sans cela, notre propre secret manquant et une
+    // requête forgée se ressemblent, et l'écran de santé reste au vert pendant
+    // que tous les appels sont refusés.
+    await consignerRefusWebhook({
+      operation: "events",
+      headers,
+      cause: causeRefus,
+    });
     return new NextResponse("signature invalide", { status: 401 });
   }
 

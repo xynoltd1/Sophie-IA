@@ -7,6 +7,7 @@ import {
 } from "@/lib/sophie/assistant-response";
 import { reglages } from "@/lib/config/platform";
 import { signalerErreurFournisseur } from "@/lib/platform/errors";
+import { consignerRefusWebhook } from "@/lib/providers/voice/authentification";
 
 export const dynamic = "force-dynamic";
 // Le fournisseur attend 7,5 secondes, délai non configurable, au-delà duquel
@@ -48,13 +49,23 @@ export async function POST(request: NextRequest) {
   const provider = new VapiVoiceProvider();
 
   let authentique = false;
+  let causeRefus: unknown = null;
   try {
     authentique = provider.verifyRequest({ rawBody, headers });
-  } catch {
+  } catch (cause) {
     authentique = false;
+    causeRefus = cause;
   }
 
   if (!authentique) {
+    // Un refus se consigne : sans cela, notre propre secret manquant et une
+    // requête forgée se ressemblent, et l'écran de santé reste au vert
+    // pendant que tous les appels sont refusés.
+    await consignerRefusWebhook({
+      operation: "assistant-request",
+      headers,
+      cause: causeRefus,
+    });
     return new NextResponse("signature invalide", { status: 401 });
   }
 

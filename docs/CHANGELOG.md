@@ -3,6 +3,46 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.28.2] — 2026-12-02 — Un webhook refusé laisse enfin une trace
+
+Au premier vrai appel, l'appelant a entendu un message d'erreur en anglais,
+puis la ligne a raccroché. Ce message est celui du fournisseur vocal : notre
+serveur avait répondu 401, donc aucun assistant n'a été désigné.
+
+### Le défaut
+
+Les trois routes vocales rendaient 401 sans rien écrire nulle part. Vu de
+l'extérieur, deux situations très différentes se ressemblaient :
+
+- une requête forgée, qu'il faut refuser sans bruit ;
+- **notre propre secret absent, ou différent du sien**, qui refuse tous les
+  appels de tous les clients.
+
+Et pendant ce temps l'écran de santé affichait « Opérationnel », parce que le
+test manuel n'exerce que la clé d'API — jamais le secret des webhooks. Deux
+vérités sur la même intégration, et celle qui comptait était invisible.
+
+### La correction
+
+`consignerRefusWebhook` écrit une erreur fournisseur à chaque refus. L'écran de
+santé passe « En panne », et le détail nomme la cause :
+
+- `VOICE_WEBHOOK_SECRET` absente de l'environnement ;
+- secret reçu différent du nôtre, avec le rappel qu'un changement demande un
+  redéploiement ;
+- requête sans secret ni signature.
+
+Le secret lui-même n'apparaît jamais dans la trace, et un test l'interdit.
+
+Un autre test parcourt `src/app/api/voice/` et exige que toute route qui rend
+« signature invalide » consigne son refus — pour qu'une route ajoutée plus tard
+ne retombe pas dans le silence.
+
+### Vérifications
+
+576 tests passent, 22 sautés. Typecheck, lint, build propres. Audit sans
+constat. **Aucune migration.**
+
 ## [0.28.1] — 2026-12-02 — « Failed to parse URL from /chat/completions »
 
 Trois défauts de la même famille, trouvés en configurant Mistral sur la

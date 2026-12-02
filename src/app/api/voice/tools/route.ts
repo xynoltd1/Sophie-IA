@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { VapiVoiceProvider } from "@/lib/providers/voice/vapi";
 import { findTool } from "@/lib/sophie/tools";
+import { consignerRefusWebhook } from "@/lib/providers/voice/authentification";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 25;
@@ -48,14 +49,24 @@ export async function POST(request: NextRequest) {
   const provider = new VapiVoiceProvider();
 
   let authentique = false;
+  let causeRefus: unknown = null;
   try {
     authentique = provider.verifyRequest({ rawBody, headers });
-  } catch {
+  } catch (cause) {
     // Secret non configuré : on refuse plutôt que d'accepter par défaut.
     authentique = false;
+    causeRefus = cause;
   }
 
   if (!authentique) {
+    // Un refus se consigne : sans cela, notre propre secret manquant et une
+    // requête forgée se ressemblent, et l'écran de santé reste au vert pendant
+    // que tous les appels sont refusés.
+    await consignerRefusWebhook({
+      operation: "tools",
+      headers,
+      cause: causeRefus,
+    });
     return new NextResponse("signature invalide", { status: 401 });
   }
 
