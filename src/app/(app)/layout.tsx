@@ -34,6 +34,7 @@ export default async function AppLayout({
       <AppHeader
         organizationName={activeOrganization.name}
         sophieActive={sophieActive}
+        enEssai={ligne.raison === "LIGNE_ESSAI"}
         alertes={alertes}
       />
       <main className="mx-auto max-w-2xl px-4 pb-navbar pt-4">{children}</main>

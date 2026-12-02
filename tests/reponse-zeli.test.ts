@@ -69,3 +69,17 @@ describe("quand Zeli decroche", () => {
     expect(entete).toContain('href="/app/sophie"');
   });
 });
+
+describe("ce que l en-tete annonce", () => {
+  it("une ligne d essai n est pas une pause", () => {
+    // Zeli decroche sur une ligne d essai. Ecrire « en pause » faisait croire
+    // a l artisan que son reglage n avait pas pris, et il cherchait une panne
+    // qui n existait pas. C est arrive le jour du premier appel.
+    const entete = readFileSync("src/components/nav/app-header.tsx", "utf8");
+    expect(entete).toContain('"Zeli en essai"');
+    expect(entete).toContain('"Zeli en pause"');
+
+    const layout = readFileSync("src/app/(app)/layout.tsx", "utf8");
+    expect(layout).toContain('ligne.raison === "LIGNE_ESSAI"');
+  });
+});

@@ -3,6 +3,29 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.29.1] — 2026-12-02 — « Zeli en essai », et non « en pause »
+
+Zeli réglée sur « toujours », et le bandeau annonçait toujours « Zeli en
+pause ». Les deux disaient vrai, mais pas la même chose.
+
+Le bandeau regarde si **un vrai client** peut joindre Zeli. Avec une seule
+ligne marquée « essai », la réponse est non : les appels arrivent, mais ils
+sont marqués essai et ne comptent nulle part. Le détail de l'écran Zeli le
+disait correctement — « les appels arrivent bien, mais ils sont marqués
+essai ». Le bandeau, lui, résumait ça en « en pause ».
+
+C'est faux : Zeli décroche. L'artisan qui vient de la régler croit que son
+réglage n'a pas pris, et cherche une panne qui n'existe pas. C'est exactement
+ce qui s'est passé le jour du premier appel.
+
+Trois états désormais, pas deux : « Zeli répond » en vert, « Zeli en essai » en
+orange, « Zeli en pause » en gris.
+
+### Vérifications
+
+581 tests passent, 22 sautés. Typecheck, lint, build propres. Audit sans
+constat. **Aucune migration.**
+
 ## [0.29.0] — 2026-12-02 — Zeli ne pouvait pas être activée
 
 Le défaut le plus grave trouvé jusqu'ici, et il touchait **tous les clients**,

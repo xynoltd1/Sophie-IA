@@ -24,10 +24,19 @@ import { InstallButton } from "@/components/pwa/install-button";
 export function AppHeader({
   organizationName,
   sophieActive,
+  enEssai = false,
   alertes = 0,
 }: {
   organizationName: string;
   sophieActive: boolean;
+  /**
+   * Une ligne d'essai est reliée, et elle seule.
+   *
+   * Zeli décroche bel et bien sur cette ligne. Annoncer « en pause » était
+   * donc faux : l'artisan qui vient de la régler sur « toujours » croit que
+   * son réglage n'a pas pris, et cherche une panne qui n'existe pas.
+   */
+  enEssai?: boolean;
   /** Nombre d'alertes non lues. Zéro = pas de pastille, pas de bruit. */
   alertes?: number;
 }) {
@@ -73,7 +82,9 @@ export function AppHeader({
             "flex min-h-11 shrink-0 items-center gap-2 rounded-pill border px-3.5 text-sm font-medium",
             sophieActive
               ? "border-signal/30 bg-signal-soft text-signal-deep"
-              : "border-line bg-surface text-ink-soft",
+              : enEssai
+                ? "border-attention/30 bg-attention-soft text-ink"
+                : "border-line bg-surface text-ink-soft",
           )}
         >
           <span
@@ -82,10 +93,18 @@ export function AppHeader({
               "h-2 w-2 rounded-full",
               // L'anneau n'est pas une animation : il donne au point la
               // présence d'un voyant allumé, sans rien faire clignoter.
-              sophieActive ? "bg-signal ring-2 ring-signal/25" : "bg-ink-faint",
+              sophieActive
+                ? "bg-signal ring-2 ring-signal/25"
+                : enEssai
+                  ? "bg-attention"
+                  : "bg-ink-faint",
             )}
           />
-          {sophieActive ? "Zeli répond" : "Zeli en pause"}
+          {sophieActive
+            ? "Zeli répond"
+            : enEssai
+              ? "Zeli en essai"
+              : "Zeli en pause"}
         </Link>
       </div>
     </header>
