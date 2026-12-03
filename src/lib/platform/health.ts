@@ -57,13 +57,24 @@ export type EtatSante =
    * est une absence de mesure, pas un diagnostic — et l'afficher comme un
    * diagnostic ferait douter de ce qui fonctionne.
    */
-  | "HISTORIQUE_ABSENT";
+  | "HISTORIQUE_ABSENT"
+  /**
+   * Rien à configurer, et c'est une décision, pas un oubli.
+   *
+   * La téléphonie réclamait trois variables qui n'existeront jamais : le son
+   * d'un appel ne passe pas par l'application (ADR-002), un numéro se
+   * rattache chez le fournisseur de voix. L'écran des intégrations le disait
+   * déjà ; celui de la santé réclamait quand même les variables, et le
+   * bandeau comptait éternellement « 1 attend une clé ou un compte ».
+   */
+  | "SANS_OBJET";
 
 export const LIBELLES_ETAT: Record<EtatSante, string> = {
   OPERATIONNEL: "Opérationnel",
   EN_PANNE: "En panne",
   NON_CONFIGURE: "Non configuré",
   HISTORIQUE_ABSENT: "Historique non disponible",
+  SANS_OBJET: "Rien à configurer",
 };
 
 export const TONS_ETAT: Record<
@@ -74,6 +85,7 @@ export const TONS_ETAT: Record<
   EN_PANNE: "urgent",
   NON_CONFIGURE: "attention",
   HISTORIQUE_ABSENT: "neutre",
+  SANS_OBJET: "neutre",
 };
 
 export interface SanteIntegration {
@@ -110,6 +122,8 @@ function action(
       return testable
         ? "Configuration complète, aucune trace d’échange. Lancez un test de connexion pour obtenir une preuve datée."
         : "Configuration complète. Rien n’instrumente cette intégration : son état se vérifie ailleurs.";
+    case "SANS_OBJET":
+      return "Rien à faire, et rien à attendre : ce point se règle ailleurs.";
     case "OPERATIONNEL":
       return "Rien à faire.";
   }
@@ -214,7 +228,9 @@ export async function santeIntegrations(): Promise<SanteIntegration[]> {
     const dernierEchec = controle?.last_fail ?? null;
 
     let etat: EtatSante;
-    if (manquantes.length > 0) {
+    if (entry.sansObjet) {
+      etat = "SANS_OBJET";
+    } else if (manquantes.length > 0) {
       // Le présent l'emporte sur le passé : sans configuration, rien ne marche
       // aujourd'hui, même si tout marchait le mois dernier.
       etat = "NON_CONFIGURE";

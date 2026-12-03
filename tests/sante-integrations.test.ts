@@ -55,3 +55,23 @@ describe("sante des integrations", () => {
     expect(catalogue).not.toContain("VOICE_WEBHOOK_SECRET");
   });
 });
+
+describe("ce qui n a rien a configurer", () => {
+  it("la telephonie ne reclame plus de variables", async () => {
+    // Elle en reclamait trois qui n existeront jamais : le son d un appel ne
+    // passe pas par l application (ADR-002). L ecran des integrations le
+    // disait deja ; celui de la sante reclamait quand meme, et le bandeau
+    // annoncait pour toujours « 1 attend une cle ou un compte ».
+    const { INTEGRATIONS } = await import("@/lib/providers/status");
+    const tel = INTEGRATIONS.find((i) => i.key === "telephony");
+
+    expect(tel?.sansObjet).toBe(true);
+    expect(tel?.requiredEnv).toEqual([]);
+  });
+
+  it("une integration sans objet n est jamais comptee comme a configurer", async () => {
+    const { LIBELLES_ETAT, TONS_ETAT } = await import("@/lib/platform/health");
+    expect(LIBELLES_ETAT.SANS_OBJET).toBe("Rien à configurer");
+    expect(TONS_ETAT.SANS_OBJET).toBe("neutre");
+  });
+});

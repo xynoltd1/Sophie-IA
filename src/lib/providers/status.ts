@@ -17,13 +17,16 @@ export type IntegrationStatus =
   /** Le code est prêt ; il manque un compte, une clé ou une configuration. */
   | "BLOCKED_EXTERNAL_CONFIG"
   /** Testé, surveillé, et couvert par les obligations juridiques applicables. */
-  | "PRODUCTION_READY";
+  | "PRODUCTION_READY"
+  /** Rien à configurer : une décision d'architecture, pas un reste à faire. */
+  | "SANS_OBJET";
 
 export const STATUS_LABELS: Record<IntegrationStatus, string> = {
   IMPLEMENTED_UNTESTED: "Écrit, jamais testé",
   TESTED: "Testé en conditions réelles",
   BLOCKED_EXTERNAL_CONFIG: "En attente d'un compte ou d'une clé",
   PRODUCTION_READY: "Prêt pour la production",
+  SANS_OBJET: "Sans objet",
 };
 
 export interface IntegrationEntry {
@@ -44,6 +47,14 @@ export interface IntegrationEntry {
    * effacé l'historique déjà écrit.
    */
   aliasesHistorique?: string[];
+  /**
+   * Cette intégration n'a rien à configurer, par décision d'architecture.
+   *
+   * Sans cela, elle réclame indéfiniment des variables qui n'existeront
+   * jamais, et le bandeau de santé annonce pour toujours qu'une intégration
+   * « attend une clé ou un compte ».
+   */
+  sansObjet?: boolean;
   notes?: string;
 }
 
@@ -88,16 +99,15 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
   },
   {
     key: "telephony",
-    label: "Téléphonie (numéros, appels entrants, SMS)",
-    status: "BLOCKED_EXTERNAL_CONFIG",
-    blockedBy:
-      "Compte opérateur et numéro. Fournisseur pressenti : Twilio (voir ADR-020).",
-    requiredEnv: [
-      "TELEPHONY_PROVIDER",
-      "TELEPHONY_ACCOUNT_SID",
-      "TELEPHONY_AUTH_TOKEN",
-    ],
-    notes: "Seule l'abstraction existe. Aucune implémentation réelle.",
+    label: "Téléphonie (numéros, appels entrants)",
+    status: "SANS_OBJET",
+    sansObjet: true,
+    requiredEnv: [],
+    notes:
+      "Aucun adaptateur d'opérateur n'existe dans le code, et c'est voulu : le son d'un " +
+      "appel ne passe jamais par l'application (ADR-002). Un numéro se rattache chez le " +
+      "fournisseur de voix, puis se déclare dans l'espace de l'entreprise. Exercé le " +
+      "2026-12-02 : un numéro belge importé chez le fournisseur a fait décrocher Zeli.",
   },
   {
     key: "voice",

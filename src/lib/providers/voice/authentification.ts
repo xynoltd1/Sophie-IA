@@ -42,8 +42,11 @@ export async function consignerRefusWebhook(params: {
       "fournisseur sont refusées. À renseigner sur Vercel, puis redéployer."
     : presente
       ? "Le secret envoyé par le fournisseur ne correspond pas à " +
-        "VOICE_WEBHOOK_SECRET. Vérifier qu’il est identique des deux côtés, et " +
-        "qu’un redéploiement a suivi le changement."
+        "VOICE_WEBHOOK_SECRET. Un secret est bien arrivé : il est donc réglé " +
+        "quelque part, mais pas avec la même valeur. Chez le fournisseur, le " +
+        "numéro, l’assistant et CHAQUE outil ont leurs propres en-têtes — " +
+        "l’oubli porte presque toujours sur les outils. Recopier la même " +
+        "valeur partout depuis une seule source, puis redéployer."
       : "Requête sans secret ni signature : refusée.";
 
   await signalerErreurFournisseur({

@@ -39,6 +39,10 @@ const schema = z.object({
   questions: z.string().trim().optional(),
   urgences: z.string().trim().optional(),
   isPublished: z.boolean(),
+  // Où le rendez-vous a lieu. Sans ce champ, tout métier créé ici héritait du
+  // comportement d'un métier de terrain, et son assistante demandait l'adresse
+  // du client à des patients qui se déplacent.
+  serviceLocation: z.enum(["CHEZ_LE_CLIENT", "AU_CABINET", "LES_DEUX"]),
 });
 
 /** Une ligne par service : « Dépannage fuite | 60 | urgent ». */
@@ -91,6 +95,7 @@ export async function enregistrerMetier(
     questions: formData.get("questions") ?? "",
     urgences: formData.get("urgences") ?? "",
     isPublished: formData.get("isPublished") === "on",
+    serviceLocation: formData.get("serviceLocation") ?? "CHEZ_LE_CLIENT",
   });
 
   if (!parsed.success) {
@@ -116,6 +121,7 @@ export async function enregistrerMetier(
       urgency_categories: lireListe(parsed.data.urgences),
       default_appointment_minutes: parsed.data.defaultAppointmentMinutes,
       default_buffer_minutes: parsed.data.defaultBufferMinutes,
+      service_location: parsed.data.serviceLocation,
     },
     { onConflict: "slug" },
   );

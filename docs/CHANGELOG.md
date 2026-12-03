@@ -3,6 +3,110 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.30.0] — 2026-12-03 — Où le rendez-vous a lieu
+
+Le premier appel réussi sur un vrai numéro a aussi montré un défaut de fond :
+Zeli a demandé à un patient l'adresse où il se trouvait, pour y envoyer le
+dentiste.
+
+### Ce qui manquait
+
+Un modèle de métier décrivait ses services, ses questions, ses urgences, ses
+durées et son vocabulaire. Il ne disait pas **où l'on se voit**. Le logiciel
+supposait donc que tout le monde se déplace, comme un plombier — exactement le
+travers que le cahier des charges interdit.
+
+Zeli a suivi ses instructions. Le défaut était dans le modèle.
+
+### Trois valeurs, pas deux
+
+- **chez le client** — plomberie, serrurerie : adresse complète demandée ;
+- **au cabinet** — dentiste, salon : l'adresse de l'appelant n'est jamais
+  demandée, et Zeli donne celle du professionnel si on la lui demande ;
+- **les deux** — un garagiste répare à l'atelier et dépanne sur la route, un
+  vétérinaire reçoit et se déplace. Sans cette valeur, ces métiers devraient
+  renoncer à la moitié de leur activité.
+
+### Le métier propose, l'entreprise décide
+
+`profession_templates.service_location` porte le défaut du métier.
+`business_profiles.service_location` est nulle tant que l'entreprise n'a rien
+dit — **nulle veut dire « comme mon métier », jamais « inconnu »**. C'est cette
+différence qui fait qu'un modèle métier corrigé plus tard profite aux
+entreprises qui n'ont rien décidé.
+
+L'arbitrage se fait dans la fonction d'accueil, en base, et nulle part
+ailleurs : deux endroits qui arbitrent finissent par arbitrer différemment.
+Cette fonction reste la seule requête du chemin d'appel entrant — le
+fournisseur accorde 7,5 secondes, deux colonnes coûtent moins qu'un
+aller-retour.
+
+La consigne est écrite en français dans le dépôt (`src/lib/sophie/lieu.ts`) et
+part dans les variables de l'appel, sous le nom `lieuRendezVous`. Une règle
+métier qui vivrait dans un texte édité à la main chez le fournisseur ne serait
+ni testée, ni versionnée, ni différente d'une entreprise à l'autre.
+
+### Écrans
+
+- **Réglages → Lieu des rendez-vous** pour l'artisan, avec « Comme mon métier »
+  en premier choix et le lieu actuel de son métier affiché ;
+- le champ dans la console plateforme, pour que tout métier créé sans
+  déploiement porte la question dès sa naissance.
+
+### Une migration qui supprime avant de recréer
+
+PostgreSQL refuse de remplacer une fonction dont la forme du résultat change.
+La supprimer efface aussi ses droits — l'oubli avait déjà rendu Zeli muette
+(0041), alors le GRANT est réécrit et un test l'exige.
+
+### Vérifications
+
+595 tests passent, 22 sautés. Typecheck, lint, build propres. Audit sans
+constat. Migrations rejouées sur un vrai PostgreSQL, avec un parcours qui
+vérifie les quatre cas d'arbitrage.
+
+**Une migration à appliquer : 0043.**
+
+## [0.29.2] — 2026-12-02 — Le premier vrai appel, et ce qu'il a montré
+
+Zeli a décroché sur un vrai numéro belge, compris une rage de dents, détecté
+l'urgence, demandé le nom — et annoncé d'elle-même qu'elle est une assistante
+virtuelle. La chaîne complète, du réseau téléphonique jusqu'à la conversation,
+fonctionne.
+
+Puis elle a dit : « il y a un souci technique et je ne peux pas enregistrer
+votre demande ». Honnête, et c'était le comportement voulu. La page de santé,
+elle, portait enfin la cause en clair : neuf refus, tous sur `tools`, secret
+différent.
+
+### Trois corrections
+
+**Le message nomme l'endroit oublié.** Chez le fournisseur, le numéro,
+l'assistant et **chaque outil** portent leurs propres en-têtes. Le secret
+avait été changé sur les deux premiers. Le message le dit maintenant, au lieu
+de laisser chercher.
+
+**Les bords du secret sont rognés.** Un retour à la ligne collé à la valeur
+n'est jamais un choix, et il produisait un refus indiscernable d'un vrai
+mauvais secret.
+
+**La téléphonie ne réclame plus rien.** Elle exigeait `TELEPHONY_PROVIDER`,
+`TELEPHONY_ACCOUNT_SID` et `TELEPHONY_AUTH_TOKEN` — trois variables qui
+n'existeront jamais : le son d'un appel ne passe pas par l'application
+(ADR-002). L'écran des intégrations le disait déjà, celui de la santé
+réclamait quand même, et le bandeau annonçait pour toujours « 1 attend une clé
+ou un compte ». Nouvel état `SANS_OBJET`, et la ligne de la téléphonie dit
+maintenant ce qui a été exercé le 2 décembre.
+
+Deux règles anciennes ont protesté — aucune intégration externe en
+`PRODUCTION_READY`, et chaque intégration déclare ses variables. Elles avaient
+raison : d'où un état propre plutôt qu'un contournement.
+
+### Vérifications
+
+583 tests passent, 22 sautés. Typecheck, lint, build propres. Audit sans
+constat. **Aucune migration.**
+
 ## [0.29.1] — 2026-12-02 — « Zeli en essai », et non « en pause »
 
 Zeli réglée sur « toujours », et le bandeau annonçait toujours « Zeli en

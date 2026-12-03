@@ -36,6 +36,9 @@ describe("refus d un webhook", () => {
     );
     expect(source).toContain("absente de l’environnement");
     expect(source).toContain("ne correspond pas");
+    // Le message nomme l endroit reellement oublie : chaque outil porte ses
+    // propres en-tetes chez le fournisseur, et c est celui-la qu on oublie.
+    expect(source).toContain("CHAQUE outil");
     // Le secret lui-meme ne doit jamais partir dans la trace.
     expect(source).not.toMatch(/params\.headers\[["']x-vapi-secret/);
     expect(source).not.toContain("cause.message\n");

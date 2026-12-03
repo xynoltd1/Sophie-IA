@@ -9,6 +9,7 @@ import {
   premierMessage,
   type Moment,
 } from "./greeting";
+import { consigneLieu, lieuRetenu, type Lieu } from "./lieu";
 
 /**
  * Ce que Zeli dit en décrochant, pour UNE organisation.
@@ -60,6 +61,11 @@ export interface AccueilResolu {
 
   comportement: string | null;
   transfertVers: string | null;
+
+  /** Où le rendez-vous a lieu, l'arbitrage métier/entreprise déjà fait. */
+  lieu: Lieu;
+  /** La consigne correspondante, en toutes lettres, pour l'assistante. */
+  consigneLieu: string;
 }
 
 interface LigneRuntime {
@@ -87,6 +93,8 @@ interface LigneRuntime {
   answer_mode: string;
   transfer_number_e164: string | null;
   profession_label: string | null;
+  service_location: string | null;
+  business_address: string | null;
 }
 
 /**
@@ -140,6 +148,10 @@ export async function accueilPourNumero(
     moment,
   });
 
+  // L'arbitrage métier/entreprise est fait par la fonction en base : le code
+  // ne le refait pas, il ne peut donc pas le faire autrement.
+  const lieu = lieuRetenu(ligne.service_location, null);
+
   // L'annonce légale est calculée à part. `buildAnnouncement` interroge
   // `recording_allowed()`, qui refuse tant que le texte du pays n'a pas été
   // validé : on ne décide rien ici.
@@ -184,6 +196,8 @@ export async function accueilPourNumero(
       annonceValidee: annonceComplete.legallyValidated,
       mentionneEnregistrement: annonceComplete.mentionsRecording,
       comportement: ligne.behavior_notes,
+      lieu,
+      consigneLieu: consigneLieu(lieu, ligne.business_address),
       transfertVers: ligne.transfer_number_e164,
     },
   };

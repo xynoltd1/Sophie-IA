@@ -21,6 +21,12 @@ const ENTREES = [
     permission: "organization:update" as const,
   },
   {
+    href: "/app/reglages/lieu",
+    titre: "Lieu des rendez-vous",
+    detail: "Vous vous déplacez, le client vient chez vous, ou les deux.",
+    permission: "organization:update" as const,
+  },
+  {
     href: "/app/reglages/horaires",
     titre: "Horaires",
     detail: "Vos jours et heures de travail, la durée standard et la marge.",

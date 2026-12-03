@@ -4,6 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
+import { LIEUX } from "@/lib/sophie/lieu";
 import {
   basculerPublication,
   enregistrerMetier,
@@ -146,6 +147,28 @@ export function MetiersEditor({ metiers }: { metiers: LigneMetier[] }) {
                 type="number"
                 defaut="15"
               />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-sm font-medium" htmlFor="serviceLocation">
+                Lieu des rendez-vous
+              </label>
+              <select
+                id="serviceLocation"
+                name="serviceLocation"
+                defaultValue="CHEZ_LE_CLIENT"
+                className="min-h-12 rounded-control border border-line px-3"
+              >
+                {LIEUX.map((lieu) => (
+                  <option key={lieu.valeur} value={lieu.valeur}>
+                    {lieu.libelle}
+                  </option>
+                ))}
+              </select>
+              <p className="text-sm text-ink-soft">
+                Décide si l’assistante demande l’adresse de l’appelant. Chaque
+                entreprise peut le changer pour elle-même.
+              </p>
             </div>
 
             <label className="flex items-center gap-2 text-sm">

@@ -263,6 +263,7 @@ describe("reponse au fournisseur vocal", () => {
     assistante: "Sophie",
     metier: "Plombier",
     comportement: null,
+    consigneLieu: "Le professionnel se déplace chez l’appelant.",
     voiceId: "fr-FR-DeniseNeural",
   };
 

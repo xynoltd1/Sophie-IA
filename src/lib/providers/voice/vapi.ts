@@ -121,7 +121,10 @@ export class VapiVoiceProvider implements VoiceAIProvider {
     }
 
     const partage = headers["x-vapi-secret"];
-    if (partage) return safeEqual(partage, secret);
+    // Les bords sont rognés des deux côtés. Un retour à la ligne collé avec la
+    // valeur n'est jamais un choix, et il refusait tous les appels en
+    // produisant un message indiscernable d'un vrai mauvais secret.
+    if (partage) return safeEqual(partage.trim(), secret.trim());
 
     return false;
   }

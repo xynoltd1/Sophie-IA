@@ -24,6 +24,7 @@ export const metadata = { title: "Intégrations — Zelicall" };
 const TONES = {
   TESTED: "neutral",
   PRODUCTION_READY: "neutral",
+  SANS_OBJET: "neutral",
   IMPLEMENTED_UNTESTED: "attention",
   BLOCKED_EXTERNAL_CONFIG: "attention",
 } as const;

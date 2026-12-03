@@ -30,6 +30,14 @@ export interface AccueilPourFournisseur {
   assistante: string;
   metier: string | null;
   comportement: string | null;
+  /**
+   * Où le rendez-vous a lieu, en toutes lettres.
+   *
+   * Cette règle métier vit dans le dépôt, pas dans un texte édité à la main
+   * chez le fournisseur : elle est ainsi testée, versionnée, et elle suit le
+   * métier de chaque entreprise au lieu d'être la même pour tout le monde.
+   */
+  consigneLieu: string;
   voiceId: string | null;
 }
 
@@ -88,6 +96,7 @@ export function reponseAssistant(
         metier: accueil.metier ?? "",
         annonce: accueil.annonce ?? "",
         comportement: accueil.comportement ?? "",
+        lieuRendezVous: accueil.consigneLieu,
       },
       firstMessage: accueil.premierMessage,
       ...(accueil.voiceId

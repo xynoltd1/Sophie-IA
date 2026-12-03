@@ -65,6 +65,13 @@ describe("registre des intégrations", () => {
 
   it("déclare les variables d'environnement de chaque intégration", () => {
     for (const entry of INTEGRATIONS) {
+      // Une intégration sans objet n'a rien à déclarer : la téléphonie
+      // réclamait trois variables qui n'existeront jamais, parce que le son
+      // d'un appel ne passe pas par l'application (ADR-002).
+      if (entry.sansObjet) {
+        expect(entry.requiredEnv).toEqual([]);
+        continue;
+      }
       expect(entry.requiredEnv.length).toBeGreaterThan(0);
     }
   });
