@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.32.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-11-23**
+**Version** 0.33.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-11-23**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -634,6 +634,31 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Leçon de la 0.33.0 — une colonne absente casse la requête entière
+
+Supabase ne renvoie pas une ligne partielle quand un `.select()` nomme une
+colonne qui n'existe pas. Il renvoie **une erreur et `data: null`**. Toutes les
+autres colonnes de la requête disparaissent avec elle.
+
+Conséquence : un écran qui écrit `const { data } = await supabase…` sans
+regarder `error` affiche ses valeurs par défaut dès qu'une migration n'est pas
+appliquée. Le professionnel lit « Jamais » et croit que son enregistrement a été
+perdu. Pire, s'il enregistre par-dessus, il écrit les valeurs par défaut.
+
+Deux règles :
+
+1. Une page qui affiche un réglage du professionnel **regarde l'erreur** et
+   l'affiche. Le contrôle d'audit n°10 le vérifie.
+2. Quand une page lit une colonne ajoutée par une migration récente, cette
+   migration fait partie de la livraison. Une version qui demande une colonne
+   non livrée casse l'écran chez le client, pas chez moi.
+
+Une exception se justifie en une ligne dans le fichier, avec le marqueur
+`erreur-ignoree-volontairement :`, et seulement là où aucun réglage du
+professionnel n'est affiché.
+
+---
 
 ## Leçon de la 0.21.0 — regarder la page, pas seulement la compiler
 

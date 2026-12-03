@@ -41,6 +41,9 @@ export default async function TachesPage({
   const vue = estVue(brut);
 
   const supabase = await createServerSupabase();
+  // erreur-ignoree-volontairement : seul le fuseau est lu, et son absence
+  // retombe sur Europe/Brussels. Aucune valeur réglée par le professionnel
+  // n'est affichée à partir de cette requête, donc rien ne peut mentir.
   const { data: org } = await supabase
     .from("organizations")
     .select("timezone")

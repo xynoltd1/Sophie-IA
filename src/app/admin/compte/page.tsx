@@ -18,6 +18,9 @@ export default async function ParametresPage() {
   const { userId, email } = await requirePlatformAdmin();
 
   const supabase = await createServerSupabase();
+  // erreur-ignoree-volontairement : l'écran affiche un nom et une date
+  // d'inscription. Une lecture qui échoue laisse les champs vides, ce qui se
+  // voit, au lieu de montrer un réglage faux qui ne se voit pas.
   const { data: profil } = await supabase
     .from("profiles")
     .select("full_name, created_at")

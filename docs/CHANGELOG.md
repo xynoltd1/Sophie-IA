@@ -3,6 +3,52 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.33.0] — 2026-12-03 — Un écran qui affiche des valeurs par défaut sans le dire
+
+« Ça revient toujours sur Jamais. »
+
+La version 0.32.0 a corrigé une écriture qui n'écrivait rien. Le symptôme est
+resté, et j'ai d'abord accusé la même cause. La requête SQL de Zehra a prouvé le
+contraire : la ligne existait, `is_active` était **true**, `answer_mode` valait
+**ALWAYS**. L'enregistrement avait marché. C'était l'affichage qui mentait.
+
+### La cause
+
+L'écran « Zeli → Accueil » demande la colonne `voice_provider`, créée par la
+migration **0044**. Tant que cette migration n'est pas appliquée, la colonne
+n'existe pas — et une requête qui nomme une colonne absente **échoue en entier**.
+Pas la colonne : la requête. Les réglages reviennent vides.
+
+L'écran ne regardait pas cette erreur. Il recevait `null`, retombait sur ses
+valeurs par défaut, et affichait « Jamais » avec le même aplomb qu'un réglage
+réel.
+
+Une page qui lit la base sans regarder l'erreur ne peut pas distinguer « le
+professionnel a choisi Jamais » de « je n'ai rien pu lire ». Elle affiche les
+deux de la même façon.
+
+### La correction
+
+Les deux écrans concernés — les réglages de Zeli et le lieu de rendez-vous —
+lisent l'erreur et l'affichent. Le bandeau dit que les valeurs affichées sont
+des valeurs par défaut et non les siennes, et qu'il ne faut rien enregistrer
+tant qu'il est là. Un enregistrement par-dessus une lecture ratée écrirait les
+valeurs par défaut dans la base.
+
+### La garde
+
+Un dixième contrôle d'audit refuse désormais une page qui lit la base et ignore
+l'erreur. Deux pages l'ignorent volontairement — le fuseau horaire des tâches,
+le nom sur la fiche de compte — et le justifient en une ligne dans le fichier,
+parce qu'aucun réglage du professionnel n'y est affiché : une lecture ratée y
+laisse un champ vide, ce qui se voit, au lieu d'un faux réglage, qui ne se voit
+pas.
+
+### Ce qui reste à faire côté Zehra
+
+Les migrations **0043** et **0044** ne sont pas appliquées. L'écran dira
+maintenant la vérité, mais il dira une erreur jusqu'à ce qu'elles le soient.
+
 ## [0.32.0] — 2026-12-03 — « Enregistré », et rien n'était enregistré
 
 « Je coche Toujours, j'enregistre, ça dit que c'est enregistré, et ça revient

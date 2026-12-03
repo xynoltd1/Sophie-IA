@@ -5,6 +5,8 @@ import { can } from "@/lib/auth/permissions";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { SectionTitle, Sheet } from "@/components/ui/sheet";
 import { FormulaireLieu } from "./form";
+import { messageErreurBase } from "@/lib/db/erreurs";
+import { estAdminPlateforme } from "@/lib/db/qui-voit";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Lieu des rendez-vous — Zelicall" };
@@ -28,7 +30,9 @@ export default async function LieuPage() {
 
   const supabase = await createServerSupabase();
 
-  const { data: profil } = await supabase
+  // Voir l'écran Zeli : une lecture qui échoue ne doit pas se déguiser en
+  // valeurs par défaut.
+  const { data: profil, error: erreurProfil } = await supabase
     .from("business_profiles")
     .select(
       "service_location, custom_profession_label, profession_templates(label, service_location)",
@@ -59,6 +63,18 @@ export default async function LieuPage() {
           demande.
         </p>
       </Sheet>
+
+      {erreurProfil ? (
+        <Sheet tone="urgent">
+          <p role="alert" className="text-sm leading-relaxed">
+            {messageErreurBase(
+              erreurProfil,
+              "Ce réglage n’a pas pu être lu.",
+              { pourAdmin: await estAdminPlateforme() },
+            )}
+          </p>
+        </Sheet>
+      ) : null}
 
       <SectionTitle>Votre choix</SectionTitle>
 

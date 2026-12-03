@@ -355,6 +355,40 @@ for (const fichier of SOURCES) {
   }
 }
 
+// ---------------------------------------------------------------- 10
+// Un ecran qui lit la base sans jamais regarder l erreur.
+//
+// Une colonne absente — une migration non appliquee, par exemple — fait
+// echouer toute la requete. Les donnees valent alors `null`, et l ecran
+// affiche paisiblement ses valeurs par defaut. Le professionnel enregistre
+// « Toujours », la base l ecrit, et l ecran continue d afficher « Jamais ».
+//
+// Une demi-journee perdue le 3 decembre 2026 a chercher une panne
+// d enregistrement qui n existait pas.
+
+for (const fichier of SOURCES) {
+  if (!/\/page\.tsx$/.test(fichier)) continue;
+  const source = lire(fichier);
+
+  // Une lecture dont on ignore l erreur, sans aucune erreur lue ailleurs
+  // dans le fichier.
+  const ignore = /const \{\s*data: \w+\s*\} = await supabase/.test(source);
+  const regarde = /error: \w*[Ee]rreur|\berror\b\s*\}/.test(source);
+
+  // Une exception se justifie dans le fichier, en une ligne, plutot que de
+  // forcer un bandeau d erreur la ou il n apporterait rien. Ecrire la raison
+  // coute une phrase ; la taire coute une demi-journee a quelqu un.
+  const justifie = source.includes("erreur-ignoree-volontairement :");
+
+  if (ignore && !regarde && !justifie && /\.select\(/.test(source)) {
+    signaler(
+      "attention",
+      "ecran",
+      `${fichier} : lit la base sans jamais regarder l erreur ; une colonne absente afficherait des valeurs par defaut`,
+    );
+  }
+}
+
 // ---------------------------------------------------------------------- bilan
 
 const ordre = { bloquant: 0, attention: 1 };

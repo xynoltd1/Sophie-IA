@@ -14,6 +14,8 @@ import {
 import type { ModeReponse } from "@/lib/sophie/reponse";
 import { FormulaireReponse } from "./reponse-form";
 import { FormulaireVoix } from "./voix-form";
+import { messageErreurBase } from "@/lib/db/erreurs";
+import { estAdminPlateforme } from "@/lib/db/qui-voit";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Zeli — Zelicall" };
@@ -28,7 +30,17 @@ export default async function ZeliPage() {
   const { activeOrganization: org } = await requireOrganization();
   const supabase = await createServerSupabase();
 
-  const [ligne, { data: config }] = await Promise.all([
+  // L'erreur de lecture n'est pas jetée.
+  //
+  // Sans elle, une colonne absente — une migration non appliquée, par exemple
+  // — fait échouer toute la requête. `config` vaut alors `null`, et l'écran
+  // affiche paisiblement ses valeurs par défaut : « Jamais », aucune voix,
+  // aucun accueil. Le professionnel enregistre « Toujours », la base l'écrit
+  // correctement, et l'écran continue d'afficher « Jamais ».
+  //
+  // Observé en production : une demi-journée perdue à chercher une panne
+  // d'enregistrement qui n'existait pas.
+  const [ligne, { data: config, error: erreurConfig }] = await Promise.all([
     etatLigneZeli(org.organization_id),
     supabase
       .from("sophie_configurations")
@@ -68,6 +80,22 @@ export default async function ZeliPage() {
             : `Les appels arrivent sur le ${ligne.numero ?? "numéro relié"}.`}
         </p>
       </Sheet>
+
+      {erreurConfig ? (
+        <Sheet tone="urgent">
+          <p role="alert" className="text-sm leading-relaxed">
+            {messageErreurBase(
+              erreurConfig,
+              "Les réglages de Zeli n’ont pas pu être lus.",
+              { pourAdmin: await estAdminPlateforme() },
+            )}
+          </p>
+          <p className="mt-2 text-sm text-ink-soft">
+            Les réglages ci-dessous affichent donc des valeurs par défaut, et
+            non les vôtres. N’enregistrez rien avant que ce message ait disparu.
+          </p>
+        </Sheet>
+      ) : null}
 
       <FormulaireReponse
         mode={(config?.answer_mode as ModeReponse) ?? "OFF"}
