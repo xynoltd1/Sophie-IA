@@ -2045,3 +2045,37 @@ Le bouton dit « Figer et numéroter », pas « Envoyer au client ». À cette �
 rien ne part. Le lien public et le PDF viennent ensuite. Un bouton qui
 annoncerait un envoi sans envoyer serait exactement le bouton décoratif que le
 cahier des charges interdit.
+
+## ADR-021 — Un assistant et un jeu d'outils pour toutes les entreprises
+
+**Date** 2026-12-03 · **Statut** acceptée
+
+### Contexte
+
+Chaque entreprise a son nom, son métier, sa voix, son accueil et ses horaires.
+La tentation est de lui donner son propre assistant chez le fournisseur de
+voix, et ses propres outils.
+
+### Décision
+
+Un seul assistant et un seul jeu d'outils, partagés. Ce qui distingue une
+entreprise arrive à l'exécution : le numéro appelé est résolu à chaque appel,
+et la réponse porte le nom, le métier, la voix, l'accueil et la consigne de
+lieu de cette entreprise-là.
+
+### Conséquences
+
+Un nouveau client coûte un numéro et deux appels d'API. Pas huit outils à
+créer, pas un secret à recopier neuf fois, pas un assistant de plus à maintenir
+à chaque changement de prompt.
+
+Un changement d'instructions profite immédiatement à tout le monde — ce qui est
+aussi le risque : une erreur aussi. D'où les tests sur l'ordre de résolution et
+sur les variables envoyées.
+
+### Ce qui aurait coûté cher
+
+Le paramètre `?org=` dans l'adresse des outils donne l'illusion du contraire.
+Il n'est qu'un recours pour les essais sans téléphone. Pris pour une
+obligation, il transforme chaque vente en une demi-journée de configuration
+manuelle — et c'est exactement ce qui a failli être planifié.

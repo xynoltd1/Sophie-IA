@@ -227,13 +227,23 @@ async function resolveOrganization(
 
   // 3. L'organisation inscrite dans l'adresse de notre propre endpoint.
   //
-  // C'est NOUS qui configurons cette URL chez le fournisseur, au même titre que
-  // les métadonnées de l'assistant : le modèle ne peut pas la changer. Elle a
-  // l'avantage d'être un simple champ texte, modifiable partout, alors que les
-  // métadonnées se cachent dans une interface qui bouge d'une version à l'autre.
+  // **Ce recours ne sert qu'aux essais depuis le navigateur**, qui n'ont aucun
+  // numéro appelé. En production c'est la source 1 qui répond, toujours.
   //
-  // Elle sert surtout aux essais depuis le navigateur, qui n'ont aucun numéro
-  // appelé. En production, c'est la source 1 qui répond.
+  // La distinction compte, parce qu'elle a déjà coûté cher. En voyant
+  // « ?org=… » dans l'adresse des outils, on en déduit que chaque entreprise a
+  // besoin de ses propres outils — et on se prépare à créer huit outils par
+  // client, à recopier un secret dans chacun, et à recommencer à chaque vente.
+  //
+  // C'est faux. **Un seul assistant et un seul jeu d'outils servent toutes les
+  // entreprises.** Ce qui appartient à une entreprise, c'est son numéro : il
+  // arrive dans la charge utile, et la source 1 le résout. Exactement comme
+  // l'accueil personnalisé, qui tire le nom, le métier et la voix du même
+  // numéro.
+  //
+  // Un paramètre d'adresse, c'est NOUS qui l'écrivons chez le fournisseur : le
+  // modèle ne peut pas le changer. Il reste donc sûr, et utile pour essayer
+  // sans téléphone. Il ne doit simplement jamais être pris pour une obligation.
   const depuisUrl = requestUrl.searchParams.get("org");
   if (depuisUrl && UUID.test(depuisUrl)) {
     const { data } = await admin

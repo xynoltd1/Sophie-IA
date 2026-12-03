@@ -243,3 +243,37 @@ entre jamais. Les enregistrements d'appels restent dans leur bucket privé, inch
 
 Le nom de fichier envoyé par le navigateur est ignoré. Un nom venant du client est une
 adresse qu'il contrôle.
+
+## Ce qui est commun, ce qui est propre à une entreprise
+
+C'est la question qui décide du coût d'un nouveau client.
+
+**Commun à toutes les entreprises, créé une seule fois :**
+
+- un assistant chez le fournisseur de voix ;
+- les huit outils, avec une adresse sans paramètre et le secret des webhooks.
+
+**Propre à une entreprise, à faire à chaque vente :**
+
+- un numéro de téléphone ;
+- son adresse de webhook (`/api/voice/assistant`) et le secret ;
+- **aucun assistant attaché au numéro** — c'est ce vide qui déclenche la
+  demande « qui doit répondre ? » et permet à un assistant unique de prendre la
+  voix, le nom et le métier de chaque entreprise ;
+- la déclaration du numéro dans l'espace de l'entreprise.
+
+Soit deux appels d'API, pas huit outils à recréer.
+
+### Pourquoi c'est facile à croire de travers
+
+L'adresse des outils peut porter `?org=<uuid>`. On en déduit naturellement que
+chaque entreprise a besoin des siens.
+
+C'est faux. Ce paramètre est le **troisième** recours de `resolveOrganization`,
+derrière le numéro appelé et l'appel déjà ouvert. Il ne sert qu'aux essais
+depuis le navigateur, qui n'ont aucun numéro.
+
+L'erreur a été commise une fois, le 3 décembre 2026, dans une estimation de
+travail : trois à quatre jours annoncés pour une installation automatique qui
+n'en demande qu'un. `tests/outils-partages.test.ts` fige l'ordre des recours
+pour que la garantie tienne.

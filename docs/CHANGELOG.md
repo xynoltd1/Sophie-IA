@@ -3,6 +3,41 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.30.1] — 2026-12-03 — Un assistant, huit outils, pour tout le monde
+
+Pas un défaut du produit : un défaut de ma lecture, qui allait coûter cher.
+
+J'avais annoncé qu'une nouvelle entreprise demanderait de créer son numéro,
+**ses** huit outils et **son** assistant, avec son propre secret — trois à
+quatre jours de travail pour automatiser tout ça.
+
+C'est faux. `resolveOrganization` cherche l'entreprise **d'abord par le numéro
+appelé**, puis par l'appel déjà ouvert. Le `?org=` dans l'adresse des outils
+n'est que le troisième recours, et il ne sert qu'aux essais depuis le
+navigateur, qui n'ont aucun numéro.
+
+Donc un seul assistant et un seul jeu d'outils servent toutes les entreprises,
+exactement comme l'accueil personnalisé tire déjà le nom, le métier et la voix
+du numéro appelé.
+
+**Ce qui reste propre à une entreprise : son numéro.** Soit deux appels d'API
+par vente, et l'installation automatique passe de trois ou quatre jours à un.
+
+### Ce qui est écrit pour que l'erreur ne revienne pas
+
+- le commentaire du recours `?org=` dit maintenant ce qu'il est et ce qu'il
+  n'est pas ;
+- `tests/outils-partages.test.ts` fige l'ordre des recours — si le paramètre
+  d'adresse passait devant le numéro, un outil partagé servirait toujours la
+  même entreprise ;
+- `docs/INTEGRATIONS.md` sépare ce qui est commun de ce qui est propre ;
+- **ADR-021** acte la décision et nomme le piège.
+
+### Vérifications
+
+599 tests passent, 22 sautés. Typecheck, lint, build propres. Audit sans
+constat. **Aucune migration.**
+
 ## [0.30.0] — 2026-12-03 — Où le rendez-vous a lieu
 
 Le premier appel réussi sur un vrai numéro a aussi montré un défaut de fond :
