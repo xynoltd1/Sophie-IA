@@ -75,6 +75,14 @@ const checkAvailability: ZeliToolType = {
           description:
             "Durée de l'intervention en minutes, si elle est connue.",
         },
+        preferred_time: {
+          type: "string",
+          description:
+            "Heure précise demandée par le client, au format HH:MM. À utiliser " +
+            "DÈS QUE le client nomme une heure, même si elle ne figure pas " +
+            "dans les créneaux déjà annoncés. Ne refusez jamais une heure de " +
+            "mémoire : rappelez cet outil avec cette heure.",
+        },
       },
       required: ["date"],
     },
@@ -200,6 +208,42 @@ const checkAvailability: ZeliToolType = {
       };
     }
 
+    const jourDit = jourParle(`${date}T12:00:00Z`, timezone);
+
+    // Le client a nommé une heure.
+    //
+    // Sans ce chemin, Zeli ne connaît que les trois créneaux annoncés plus
+    // haut et refuse tout le reste de mémoire. Observé en production : un
+    // client demande 10 h, Zeli répond « pas disponible » alors que l'agenda
+    // était libre, et le rendez-vous est perdu. Elle ne mentait pas — elle
+    // n'avait jamais vu les autres créneaux.
+    const voulue = heureDemandee(args.preferred_time);
+    if (voulue) {
+      const exact = creneaux.find(
+        (iso) => heureParlee(iso, timezone) === voulue,
+      );
+
+      if (exact) {
+        return {
+          result:
+            `${voulue} est libre le ${jourDit}. Confirmez cette heure au client, ` +
+            "puis créez le rendez-vous.",
+        };
+      }
+
+      const proches = plusProches(creneaux, voulue, timezone, 2).map((iso) =>
+        heureParlee(iso, timezone),
+      );
+
+      return {
+        result:
+          `${voulue} n'est pas libre le ${jourDit}. ` +
+          (proches.length
+            ? `Le plus proche est ${proches.join(", puis ")}. Proposez-le au client.`
+            : "Aucun autre créneau ce jour-là. Proposez un autre jour."),
+      };
+    }
+
     // Trois propositions au plus : une liste de vingt horaires est
     // inutilisable à l'oral.
     const proposes = repartir(creneaux, 3).map((iso) =>
@@ -208,8 +252,10 @@ const checkAvailability: ZeliToolType = {
 
     return {
       result:
-        `Créneaux disponibles le ${jourParle(`${date}T12:00:00Z`, timezone)} : ` +
-        `${proposes.join(", ")}. Proposez-en un ou deux au client, pas la liste entière.`,
+        `Créneaux disponibles le ${jourDit} : ${proposes.join(", ")}. ` +
+        "Proposez-en un ou deux au client, pas la liste entière. " +
+        "D'autres heures existent peut-être : si le client en demande une " +
+        "précise, rappelez cet outil avec preferred_time au lieu de refuser.",
     };
   },
 };
@@ -386,6 +432,50 @@ export function toolDefinitions(): VoiceToolDefinition[] {
 }
 
 /** Répartit `n` éléments sur toute l'étendue plutôt que de prendre les premiers. */
+/**
+ * L'heure nommée par le client, ramenée à « HH:MM ».
+ *
+ * Le modèle transmet ce qu'il a entendu : « 10h », « 10:00 », « 10 h 00 ».
+ * Tout ce qui n'est pas une heure valide est ignoré plutôt que deviné — une
+ * heure inventée ferait refuser un créneau libre.
+ */
+function heureDemandee(brut: unknown): string | null {
+  if (typeof brut !== "string") return null;
+
+  const trouve = brut
+    .replace(/\s/g, "")
+    .match(/^(\d{1,2})(?:[h:.](\d{2}))?h?$/i);
+  if (!trouve) return null;
+
+  const heures = Number(trouve[1]);
+  const minutes = Number(trouve[2] ?? "0");
+  if (heures > 23 || minutes > 59) return null;
+
+  return `${String(heures).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+/** Les créneaux les plus proches d'une heure demandée. */
+function plusProches(
+  creneaux: string[],
+  voulue: string,
+  timezone: string,
+  combien: number,
+): string[] {
+  const minutes = (hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return (h ?? 0) * 60 + (m ?? 0);
+  };
+  const cible = minutes(voulue);
+
+  return [...creneaux]
+    .sort(
+      (a, b) =>
+        Math.abs(minutes(heureParlee(a, timezone)) - cible) -
+        Math.abs(minutes(heureParlee(b, timezone)) - cible),
+    )
+    .slice(0, combien);
+}
+
 function repartir<T>(items: T[], n: number): T[] {
   if (items.length <= n) return items;
   const pas = (items.length - 1) / (n - 1);

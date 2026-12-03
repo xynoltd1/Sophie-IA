@@ -39,6 +39,14 @@ export interface AccueilPourFournisseur {
    */
   consigneLieu: string;
   voiceId: string | null;
+  /**
+   * La maison qui fabrique la voix, telle que le fournisseur vocal la nomme.
+   *
+   * Elle était forcée à « azure ». Une voix clonée ailleurs partait donc chez
+   * Azure, qui ne la connaît pas, et l'entreprise gardait la voix par défaut
+   * sans qu'aucun message ne le dise.
+   */
+  voiceProvider: string;
 }
 
 export type MotifRefus =
@@ -100,7 +108,12 @@ export function reponseAssistant(
       },
       firstMessage: accueil.premierMessage,
       ...(accueil.voiceId
-        ? { voice: { provider: "azure", voiceId: accueil.voiceId } }
+        ? {
+            voice: {
+              provider: accueil.voiceProvider || "azure",
+              voiceId: accueil.voiceId,
+            },
+          }
         : {}),
     },
   };

@@ -3,6 +3,86 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.31.1] — 2026-12-03 — « Je peux à 10 h. » — « 10:00 n'est pas disponible. »
+
+Observé sur un vrai appel. L'agenda était libre à 10 h. Le rendez-vous a été
+perdu, et Zeli ne mentait pas.
+
+### Ce qui se passait
+
+`check_availability` renvoyait **trois créneaux répartis sur la journée**, pour
+qu'une liste de vingt horaires ne soit pas récitée au téléphone. L'intention
+était bonne. La conséquence ne l'était pas : Zeli ne voyait jamais les autres
+créneaux, et refusait donc tout le reste **de mémoire**.
+
+Or un vrai client ne choisit pas dans une liste. Il dit l'heure à laquelle il
+peut venir. C'est le cas le plus fréquent, et c'était le seul que l'outil ne
+savait pas traiter.
+
+### La correction
+
+`preferred_time` : dès que le client nomme une heure, le modèle rappelle
+l'outil avec cette heure au lieu de décider seul.
+
+- l'heure est libre → l'outil le confirme ;
+- l'heure est prise → l'outil renvoie les deux créneaux les plus proches ;
+- l'heure est illisible → elle est ignorée, jamais devinée. Deviner ferait
+  refuser un créneau libre, c'est-à-dire reproduire le défaut.
+
+La réponse courante prévient désormais que d'autres heures existent peut-être,
+et dit quoi faire si le client en nomme une. Sans cette phrase, le modèle croit
+que la liste annoncée est complète — ce qu'il croyait.
+
+### La leçon, plus large
+
+La vérité métier vient des outils, jamais de la mémoire du modèle. Elle était
+déjà écrite dans ce dépôt. Elle n'avait pas été appliquée à la question
+inverse : non pas « que proposer ? », mais « est-ce que ceci est libre ? ».
+
+### Vérifications
+
+609 tests passent, 22 sautés. Typecheck, lint, build propres. Audit sans
+constat. **Aucune migration.**
+
+## [0.31.0] — 2026-12-03 — Une voix clonée, et la maison qui la fabrique
+
+### Ce qui bloquait
+
+La réponse envoyée au fournisseur vocal forçait `provider: "azure"`. Seule la
+voix changeait d'une entreprise à l'autre, jamais sa maison.
+
+Une voix clonée chez ElevenLabs était donc inutilisable : son identifiant
+partait chez Azure, qui ne le connaît pas. L'entreprise gardait la voix par
+défaut, et **aucun message ne le disait**.
+
+### La correction
+
+`voice_provider` rejoint `voice_id` dans la configuration, et la fonction
+d'accueil rend les deux. Ils ne se séparent plus : un identifiant de voix n'a
+de sens que chez son fournisseur.
+
+Un écran sur la page Zeli permet de choisir — voix standard, ElevenLabs,
+OpenAI — et de coller l'identifiant. Quand ElevenLabs est choisi, l'écran
+rappelle que la clé ElevenLabs doit être enregistrée chez le fournisseur
+vocal, sans quoi il ne peut pas aller chercher la voix clonée.
+
+Vide, l'identifiant laisse la voix réglée chez le fournisseur. En envoyer un
+vide la remplacerait par rien — un test l'interdit.
+
+### La liste reste ouverte
+
+Le fournisseur vocal accepte une vingtaine de maisons et en ajoute
+régulièrement. Une liste fermée en base obligerait à livrer une migration pour
+essayer une nouvelle voix. Trois sont proposées à l'écran ; une valeur déjà
+enregistrée hors liste reste affichée et conservée.
+
+### Vérifications
+
+605 tests passent, 22 sautés. Typecheck, lint, build propres. Audit sans
+constat. Migrations rejouées sur un vrai PostgreSQL.
+
+**Une migration à appliquer : 0044.**
+
 ## [0.30.1] — 2026-12-03 — Un assistant, huit outils, pour tout le monde
 
 Pas un défaut du produit : un défaut de ma lecture, qui allait coûter cher.

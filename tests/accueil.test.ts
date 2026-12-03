@@ -265,6 +265,7 @@ describe("reponse au fournisseur vocal", () => {
     comportement: null,
     consigneLieu: "Le professionnel se déplace chez l’appelant.",
     voiceId: "fr-FR-DeniseNeural",
+    voiceProvider: "azure",
   };
 
   it("la phrase prononcee est celle de la configuration, par deux chemins", () => {

@@ -13,6 +13,7 @@ import {
 } from "@/lib/sophie/greeting";
 import type { ModeReponse } from "@/lib/sophie/reponse";
 import { FormulaireReponse } from "./reponse-form";
+import { FormulaireVoix } from "./voix-form";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Zeli — Zelicall" };
@@ -32,7 +33,7 @@ export default async function ZeliPage() {
     supabase
       .from("sophie_configurations")
       .select(
-        "assistant_name, spoken_name, greeting, greeting_morning, greeting_evening, answer_mode, transfer_number",
+        "assistant_name, spoken_name, greeting, greeting_morning, greeting_evening, answer_mode, transfer_number, voice_id, voice_provider",
       )
       .eq("organization_id", org.organization_id)
       .maybeSingle(),
@@ -71,6 +72,11 @@ export default async function ZeliPage() {
       <FormulaireReponse
         mode={(config?.answer_mode as ModeReponse) ?? "OFF"}
         transfert={config?.transfer_number ?? null}
+      />
+
+      <FormulaireVoix
+        provider={config?.voice_provider ?? "azure"}
+        voiceId={config?.voice_id ?? null}
       />
 
       <section>

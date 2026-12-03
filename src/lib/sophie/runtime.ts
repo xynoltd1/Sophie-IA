@@ -45,6 +45,7 @@ export interface AccueilResolu {
   assistante: string;
   langue: string;
   voiceId: string | null;
+  voiceProvider: string;
   style: string;
   metier: string | null;
   moment: Moment;
@@ -82,6 +83,7 @@ interface LigneRuntime {
   spoken_name: string | null;
   language: string;
   voice_id: string | null;
+  voice_provider: string | null;
   style: string;
   greeting: string | null;
   greeting_morning: string | null;
@@ -187,6 +189,9 @@ export async function accueilPourNumero(
       assistante: ligne.assistant_name,
       langue: ligne.language,
       voiceId: ligne.voice_id,
+      // Le fournisseur voyage avec la voix. Un identifiant sans sa maison ne
+      // veut rien dire : envoyé ailleurs, il est simplement ignoré.
+      voiceProvider: ligne.voice_provider?.trim() || "azure",
       style: ligne.style,
       metier: ligne.profession_label,
       moment,
