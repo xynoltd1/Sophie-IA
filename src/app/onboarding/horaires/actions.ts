@@ -68,7 +68,11 @@ export async function saveHours(
   const orgId = activeOrganization.organization_id;
 
   for (const hour of hours) {
-    const { error } = await supabase
+    // Les sept lignes de la semaine sont créées à l'inscription. Si l'une
+    // manque, la mise à jour réussit sans rien écrire — et ce jour-là reste
+    // tel qu'il était, en silence. Zeli proposerait alors des rendez-vous à
+    // des heures où le professionnel ne travaille pas.
+    const { data: ecrites, error } = await supabase
       .from("business_hours")
       .update({
         is_open: hour.is_open,
@@ -77,11 +81,20 @@ export async function saveHours(
       })
       .eq("organization_id", orgId)
       .is("member_id", null)
-      .eq("weekday", hour.weekday);
+      .eq("weekday", hour.weekday)
+      .select();
 
     if (error) {
       return {
         error: "Les horaires n'ont pas pu être enregistrés. Réessayez.",
+      };
+    }
+
+    if (!ecrites?.length) {
+      return {
+        error:
+          "Un jour de la semaine n’a pas pu être enregistré. Prévenez-nous : " +
+          "il n’y a rien à corriger de votre côté.",
       };
     }
   }

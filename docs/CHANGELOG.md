@@ -3,6 +3,56 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.32.0] — 2026-12-03 — « Enregistré », et rien n'était enregistré
+
+« Je coche Toujours, j'enregistre, ça dit que c'est enregistré, et ça revient
+sur Jamais. »
+
+### La cause
+
+Une mise à jour qui ne trouve **aucune ligne** ne renvoie pas d'erreur. Elle
+réussit en ne faisant rien.
+
+L'écran « Quand Zeli décroche » mettait à jour la configuration de
+l'entreprise. Quand cette ligne n'existe pas — un cas normal, elle naît au
+premier réglage et non à l'inscription — l'écriture ne touchait rien, la base
+ne disait rien, et l'écran annonçait « Enregistré ».
+
+C'est la faute que ce projet s'interdit partout ailleurs : annoncer une action
+qui n'a pas eu lieu. Elle était dans mon propre code, et elle a gardé Zeli en
+pause toute la journée.
+
+### La correction
+
+Les réglages de Zeli — mode de réponse, voix — créent la ligne si elle manque,
+au lieu de la supposer.
+
+Partout ailleurs, chaque mise à jour **relit ce qu'elle a écrit**. Zéro ligne
+touchée donne un message, jamais un succès.
+
+Un test parcourt tous les fichiers d'actions : toute mise à jour suivie d'un
+message de succès doit vérifier ses lignes. `insert` et `upsert` en sont
+exemptés — ils écrivent toujours quand ils réussissent.
+
+### Sept autres écrans avaient le même défaut
+
+Trouvés par ce test, pas par un appel : contacts, conservation, connaissances,
+enregistrement, compte, métiers, et les horaires de l'inscription.
+
+Le dernier était le plus grave : les sept jours de la semaine sont mis à jour
+un par un. Si l'un manquait, il restait tel quel en silence — et Zeli
+proposerait des rendez-vous à des heures où le professionnel ne travaille pas.
+
+Deux écrans annonçaient un état inverse du réel : la bascule d'une
+connaissance et la publication d'un métier rendaient « réussi » sans avoir rien
+changé.
+
+### Vérifications
+
+614 tests passent, 22 sautés. Typecheck, lint, build propres. Audit sans
+constat. Migrations rejouées sur un vrai PostgreSQL. **Aucune migration
+nouvelle.**
+
 ## [0.31.1] — 2026-12-03 — « Je peux à 10 h. » — « 10:00 n'est pas disponible. »
 
 Observé sur un vrai appel. L'agenda était libre à 10 h. Le rendez-vous a été

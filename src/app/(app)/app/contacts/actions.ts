@@ -45,7 +45,7 @@ export async function updateContact(
   const { activeOrganization } = await requireOrganization();
   const supabase = await createServerSupabase();
 
-  const { error } = await supabase
+  const { data: ecrites, error } = await supabase
     .from("contacts")
     .update({
       full_name: champs.fullName || null,
@@ -59,7 +59,8 @@ export async function updateContact(
       is_provisional: false,
     })
     .eq("id", contactId)
-    .eq("organization_id", activeOrganization.organization_id);
+    .eq("organization_id", activeOrganization.organization_id)
+    .select();
 
   if (error) {
     // 23505 : un autre contact porte déjà ce numéro dans cette organisation.
@@ -67,6 +68,13 @@ export async function updateContact(
       return { error: "Un autre contact a déjà ce numéro de téléphone." };
     }
     return { error: "Les modifications n’ont pas pu être enregistrées." };
+  }
+
+  // Une mise à jour qui ne trouve aucune ligne ne renvoie pas d'erreur :
+  // elle réussit en ne faisant rien. Sans ce test, l'écran annonce un
+  // enregistrement qui n'a pas eu lieu.
+  if (!ecrites?.length) {
+    return { error: "Rien n’a été modifié : la fiche visée est introuvable, ou elle ne vous appartient pas." };
   }
 
   revalidatePath(`/app/contacts/${contactId}`);

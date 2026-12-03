@@ -66,14 +66,18 @@ export async function basculerConnaissance(
   const { activeOrganization } = await requireOrganization();
   const supabase = await createServerSupabase();
 
-  const { error } = await supabase
+  // `ok` dit si la bascule a eu lieu. Une mise à jour qui ne trouve aucune
+  // ligne ne renvoie pas d'erreur : sans lire ce qui a été écrit, l'écran
+  // afficherait l'inverse de l'état réel.
+  const { data: ecrites, error } = await supabase
     .from("business_knowledge")
     .update({ is_active: actif })
     .eq("id", id)
-    .eq("organization_id", activeOrganization.organization_id);
+    .eq("organization_id", activeOrganization.organization_id)
+    .select();
 
   revalidatePath("/app/sophie/connaissances");
-  return { ok: !error };
+  return { ok: !error && Boolean(ecrites?.length) };
 }
 
 export async function supprimerConnaissance(

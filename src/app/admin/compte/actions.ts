@@ -34,12 +34,20 @@ export async function changerNom(
   const { userId } = await requirePlatformAdmin();
   const supabase = await createServerSupabase();
 
-  const { error } = await supabase
+  const { data: ecrites, error } = await supabase
     .from("profiles")
     .update({ full_name: parsed.data.nom })
-    .eq("id", userId);
+    .eq("id", userId)
+    .select();
 
   if (error) return { error: "Le nom n’a pas pu être enregistré." };
+
+  // Une mise à jour qui ne trouve aucune ligne ne renvoie pas d'erreur :
+  // elle réussit en ne faisant rien. Sans ce test, l'écran annonce un
+  // enregistrement qui n'a pas eu lieu.
+  if (!ecrites?.length) {
+    return { error: "Le nom n’a pas été modifié : votre fiche est introuvable." };
+  }
 
   await supabase.auth.updateUser({ data: { full_name: parsed.data.nom } });
   await journaliserAdmin({

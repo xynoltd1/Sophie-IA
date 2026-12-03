@@ -56,20 +56,41 @@ export async function reglerReponse(
   const supabase = await createServerSupabase();
   const actif = repondAuTelephone(parsed.data.mode);
 
-  const { error } = await supabase
+  // `upsert`, et non `update`.
+  //
+  // Une mise à jour qui ne trouve aucune ligne ne renvoie pas d'erreur : elle
+  // réussit en ne faisant rien. L'écran annonçait donc « enregistré » et
+  // revenait sur « Jamais » à chaque fois, sans que rien ne le dise.
+  //
+  // Une entreprise sans ligne de configuration est un cas normal : la ligne
+  // naît au premier réglage, pas à l'inscription.
+  const { data: ecrites, error } = await supabase
     .from("sophie_configurations")
-    .update({
-      answer_mode: parsed.data.mode,
-      is_active: actif,
-      transfer_number: parsed.data.transfert || null,
-    })
-    .eq("organization_id", org.organization_id);
+    .upsert(
+      {
+        organization_id: org.organization_id,
+        answer_mode: parsed.data.mode,
+        is_active: actif,
+        transfer_number: parsed.data.transfert || null,
+      },
+      { onConflict: "organization_id" },
+    )
+    .select("organization_id");
 
   if (error) {
     return {
       error: messageErreurBase(error, "Le réglage n’a pas pu être enregistré.", {
         pourAdmin: await estAdminPlateforme(),
       }),
+    };
+  }
+
+  // Rien d'écrit, et pourtant aucune erreur : le dire, plutôt que mentir.
+  if (!ecrites?.length) {
+    return {
+      error:
+        "Le réglage n’a pas été enregistré, et la base n’a pas dit pourquoi. " +
+        "Prévenez-nous : il n’y a rien à corriger de votre côté.",
     };
   }
 

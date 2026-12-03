@@ -39,19 +39,33 @@ export async function reglerVoix(
 
   const supabase = await createServerSupabase();
 
-  const { error } = await supabase
+  // Voir le commentaire de `reglerReponse` : une mise à jour qui ne trouve
+  // aucune ligne réussit sans rien écrire.
+  const { data: ecrites, error } = await supabase
     .from("sophie_configurations")
-    .update({
-      voice_provider: provider,
-      voice_id: identifiant || null,
-    })
-    .eq("organization_id", org.organization_id);
+    .upsert(
+      {
+        organization_id: org.organization_id,
+        voice_provider: provider,
+        voice_id: identifiant || null,
+      },
+      { onConflict: "organization_id" },
+    )
+    .select("organization_id");
 
   if (error) {
     return {
       error: messageErreurBase(error, "La voix n’a pas pu être enregistrée.", {
         pourAdmin: await estAdminPlateforme(),
       }),
+    };
+  }
+
+  if (!ecrites?.length) {
+    return {
+      error:
+        "La voix n’a pas été enregistrée, et la base n’a pas dit pourquoi. " +
+        "Prévenez-nous : il n’y a rien à corriger de votre côté.",
     };
   }
 

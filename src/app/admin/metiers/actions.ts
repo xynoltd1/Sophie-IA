@@ -162,10 +162,16 @@ export async function basculerPublication(
   const { userId } = await requirePlatformAdmin();
   const supabase = await createServerSupabase();
 
-  const { error } = await supabase
+  // Une mise à jour qui ne trouve aucune ligne ne renvoie pas d'erreur : un
+  // identifiant mal orthographié journaliserait un succès et laisserait le
+  // métier dans son état d'avant.
+  const { data: ecrites, error } = await supabase
     .from("profession_templates")
     .update({ is_published: publie })
-    .eq("slug", slug);
+    .eq("slug", slug)
+    .select();
+
+  const fait = !error && Boolean(ecrites?.length);
 
   await journaliserAdmin({
     actorUserId: userId,
@@ -174,9 +180,9 @@ export async function basculerPublication(
       : "PROFESSION_TEMPLATE_UNPUBLISH",
     resourceType: "profession_template",
     resourceId: slug,
-    outcome: error ? "ERROR" : "SUCCESS",
+    outcome: fait ? "SUCCESS" : "ERROR",
   });
 
   revalidatePath("/admin/metiers");
-  return { ok: !error };
+  return { ok: fait };
 }

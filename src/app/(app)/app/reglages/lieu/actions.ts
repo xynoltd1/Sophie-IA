@@ -36,16 +36,30 @@ export async function enregistrerLieu(
 
   const supabase = await createServerSupabase();
 
-  const { error } = await supabase
+  // La fiche entreprise naît pendant l'inscription et porte une contrainte sur
+  // le métier : on ne la crée pas ici. Mais on vérifie que la mise à jour a
+  // touché quelque chose — sans erreur, une mise à jour sur zéro ligne réussit
+  // en ne faisant rien, et l'écran annonce un enregistrement qui n'a pas eu
+  // lieu.
+  const { data: ecrites, error } = await supabase
     .from("business_profiles")
     .update({ service_location: valeur })
-    .eq("organization_id", org.organization_id);
+    .eq("organization_id", org.organization_id)
+    .select("organization_id");
 
   if (error) {
     return {
       error: messageErreurBase(error, "Le réglage n’a pas pu être enregistré.", {
         pourAdmin: await estAdminPlateforme(),
       }),
+    };
+  }
+
+  if (!ecrites?.length) {
+    return {
+      error:
+        "Le réglage n’a pas été enregistré : la fiche de votre entreprise est " +
+        "introuvable. Terminez l’inscription, ou prévenez-nous.",
     };
   }
 

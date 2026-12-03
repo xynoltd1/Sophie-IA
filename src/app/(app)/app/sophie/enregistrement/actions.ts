@@ -63,7 +63,7 @@ export async function saveRecordingPolicy(
 
   const supabase = await createServerSupabase();
 
-  const { error } = await supabase
+  const { data: ecrites, error } = await supabase
     .from("organizations")
     .update({
       recording_enabled: enregistrer,
@@ -76,10 +76,18 @@ export async function saveRecordingPolicy(
           new Date().toISOString())
         : null,
     })
-    .eq("id", activeOrganization.organization_id);
+    .eq("id", activeOrganization.organization_id)
+    .select();
 
   if (error) {
     return { error: "Le réglage n'a pas pu être enregistré. Réessayez." };
+  }
+
+  // Une mise à jour qui ne trouve aucune ligne ne renvoie pas d'erreur :
+  // elle réussit en ne faisant rien. Sans ce test, l'écran annonce un
+  // enregistrement qui n'a pas eu lieu.
+  if (!ecrites?.length) {
+    return { error: "Le réglage n’a pas été enregistré : la fiche de votre entreprise est introuvable." };
   }
 
   revalidatePath("/app/sophie/enregistrement");
