@@ -264,6 +264,7 @@ describe("reponse au fournisseur vocal", () => {
     metier: "Plombier",
     comportement: null,
     consigneLieu: "Le professionnel se déplace chez l’appelant.",
+    langue: "fr",
     voiceId: "fr-FR-DeniseNeural",
     voiceProvider: "azure",
   };

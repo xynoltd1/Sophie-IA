@@ -1,0 +1,123 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { reponseAssistant } from "@/lib/sophie/assistant-response";
+
+/**
+ * Le prompt du fournisseur vocal et le code doivent parler des memes variables.
+ *
+ * ## Le bug que ce test empeche
+ *
+ * Les mots que Zeli prononce vivaient a deux endroits : le depot, et une zone
+ * de texte tapee a la main chez le fournisseur. Rien ne liait les deux. Le
+ * serveur a envoye `lieuRendezVous` pendant des jours sans que le prompt s en
+ * serve, et `langue` etait lue en base puis jetee.
+ *
+ * Une variable envoyee et jamais lue ne provoque aucune erreur : elle produit
+ * seulement un comportement faux, qu on ne decouvre qu en appelant.
+ */
+const PROMPT = readFileSync("docs/VAPI_PROMPT.md", "utf8");
+
+/** Le bloc a coller, pas les explications qui l entourent. */
+const TEXTE = (() => {
+  const blocs = PROMPT.split("```");
+  const bloc = blocs.find((b) => b.includes("Tu es {{assistante}}"));
+  if (!bloc) throw new Error("bloc du prompt introuvable dans docs/VAPI_PROMPT.md");
+  // Les apostrophes typographiques et droites disent la meme chose. Comparer
+  // sur leur difference ferait echouer un test pour un caractere invisible.
+  return bloc.replace(/[\u2019\u02bc]/g, "'");
+})();
+
+/**
+ * Le meme texte, sur une seule ligne.
+ *
+ * Une phrase coupee par un retour a la ligne reste la meme phrase. Chercher
+ * « jamais qu'un rendez-vous » echouait parce que la coupure tombait au
+ * milieu : un test qui depend de la largeur des lignes ne teste rien d utile.
+ */
+const SUITE = TEXTE.replace(/\s+/g, " ");
+
+const ENVOYEES = Object.keys(
+  reponseAssistant("asst_1", {
+    premierMessage: "Martin Plomberie, bonjour.",
+    accueil: "Martin Plomberie, bonjour.",
+    annonce: null,
+    entreprise: "Martin Plomberie",
+    assistante: "Zeli",
+    metier: "Plombier",
+    comportement: null,
+    consigneLieu: "Le professionnel se déplace chez l’appelant.",
+    langue: "fr",
+    voiceId: null,
+    voiceProvider: "azure",
+  }).assistantOverrides.variableValues,
+);
+
+describe("prompt du fournisseur vocal", () => {
+  it("chaque variable envoyee par le serveur est utilisee dans le prompt", () => {
+    // `accueil` et `premierMessage` disent la meme chose par deux chemins :
+    // l un sert de premiere phrase, l autre reste disponible. Seul
+    // `premierMessage` doit apparaitre dans le texte.
+    // `premierMessage` et `accueil` ne sont pas dans le prompt systeme : la
+    // premiere phrase est prononcee par le champ « First Message » de
+    // l assistant, qui porte `{{premierMessage}}`. Le prompt n a donc pas a
+    // la redire — c est precisement ce qui produisait un double bonjour.
+    const tolerees = new Set(["accueil", "premierMessage"]);
+    for (const nom of ENVOYEES) {
+      if (tolerees.has(nom)) continue;
+      expect(TEXTE, `{{${nom}}} est envoyee mais absente du prompt`).toContain(
+        `{{${nom}}}`,
+      );
+    }
+  });
+
+  it("chaque variable du prompt est reellement envoyee", () => {
+    const utilisees = [...TEXTE.matchAll(/\{\{([a-zA-Z]+)\}\}/g)].map((m) => m[1]);
+    expect(utilisees.length).toBeGreaterThan(5);
+    for (const nom of new Set(utilisees)) {
+      expect(ENVOYEES, `{{${nom}}} est dans le prompt mais jamais envoyee`).toContain(
+        nom,
+      );
+    }
+  });
+
+  it("la premiere phrase vient du champ First Message, pas du prompt", () => {
+    // Si un jour quelqu un remet la salutation dans le prompt, le double
+    // bonjour revient. Le fichier dit ou elle vit.
+    expect(PROMPT).toContain("First Message");
+  });
+
+  it("la langue est imposee, et le changement de langue interdit", () => {
+    expect(SUITE).toContain("uniquement en {{langue}}");
+    expect(SUITE).toContain("jamais de langue");
+  });
+
+  it("la premiere phrase n est pas dite deux fois", () => {
+    // Le serveur envoie `firstMessage`. Un prompt qui demande aussi de saluer
+    // produit « Bonjour… bonjour ». Vu en vrai.
+    expect(SUITE).toContain("déjà été prononcée");
+    expect(SUITE).toMatch(/PAS bonjour une deuxième fois/);
+  });
+
+  it("le lieu du rendez-vous est une consigne, pas une supposition", () => {
+    expect(TEXTE).toContain("{{lieuRendezVous}}");
+    expect(SUITE).toContain("même si l'appelant propose autre chose");
+  });
+
+  it("aucune verite metier n est laissee au modele", () => {
+    expect(SUITE).toContain("n'inventes jamais un tarif");
+    expect(SUITE).toContain("viennent de tes outils");
+    // Et jamais d annonce de confirmation : seul le professionnel confirme.
+    expect(SUITE).toContain("jamais qu'un rendez-vous est confirmé");
+  });
+
+  it("les outils nommes dans le prompt existent dans le code", async () => {
+    const { SOPHIE_TOOLS } = await import("@/lib/sophie/tools");
+    const connus = new Set(SOPHIE_TOOLS.map((t) => t.definition.name));
+    const cites = [...TEXTE.matchAll(/\b([a-z]+_[a-z_]+)\b/g)].map((m) => m[1]);
+    const outils = cites.filter((n) => n.includes("_") && !n.startsWith("http"));
+    expect(outils.length).toBeGreaterThan(4);
+    for (const nom of new Set(outils)) {
+      expect(connus, `le prompt cite ${nom}, absent du code`).toContain(nom);
+    }
+  });
+});

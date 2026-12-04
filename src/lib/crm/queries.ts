@@ -235,9 +235,10 @@ export async function alertesNonLues(organizationId: string): Promise<number> {
 }
 
 export interface ActiviteZeli {
-  appels: number;
-  prospects: number;
-  rendezVous: number;
+  /** `null` quand le releve n'a pas pu etre lu : ce n'est pas zero. */
+  appels: number | null;
+  prospects: number | null;
+  rendezVous: number | null;
 }
 
 /**
@@ -255,26 +256,25 @@ export async function activiteZeli(
   organizationId: string,
 ): Promise<ActiviteZeli> {
   const supabase = await createServerSupabase();
-  const depuis = new Date(Date.now() - 7 * 86_400_000).toISOString();
 
-  const compte = (table: "calls" | "leads" | "appointments", champ: string) =>
-    supabase
-      .from(table)
-      .select("id", { count: "exact", head: true })
-      .eq("organization_id", organizationId)
-      .gte(champ, depuis);
+  // Une seule fonction en base (migration 0045). Les prospects et les
+  // rendez-vous nes d'un appel d'essai en sont exclus : comptes ici, ils
+  // faisaient passer une journee de tests pour une journee de clients.
+  const { data, error } = await supabase.rpc("activite_zeli", {
+    org_id: organizationId,
+  });
 
-  const [appels, prospects, rendezVous] = await Promise.all([
-    // Les appels d'essai ne comptent pas : ils gonfleraient le chiffre sans
-    // qu'aucun client n'ait appelé.
-    compte("calls", "started_at").eq("is_test", false).is("deleted_at", null),
-    compte("leads", "created_at"),
-    compte("appointments", "created_at").neq("status", "REJECTED"),
-  ]);
+  const ligne = Array.isArray(data) ? data[0] : data;
+
+  if (error || !ligne) {
+    // Zero n'est pas une reponse : c'est le chiffre d'une semaine sans appel.
+    // Un releve illisible vaut mieux qu'un releve faux.
+    return { appels: null, prospects: null, rendezVous: null };
+  }
 
   return {
-    appels: appels.count ?? 0,
-    prospects: prospects.count ?? 0,
-    rendezVous: rendezVous.count ?? 0,
+    appels: ligne.appels ?? 0,
+    prospects: ligne.prospects ?? 0,
+    rendezVous: ligne.rendez_vous ?? 0,
   };
 }

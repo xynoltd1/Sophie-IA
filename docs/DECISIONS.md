@@ -2079,3 +2079,28 @@ Le paramètre `?org=` dans l'adresse des outils donne l'illusion du contraire.
 Il n'est qu'un recours pour les essais sans téléphone. Pris pour une
 obligation, il transforme chaque vente en une demi-journée de configuration
 manuelle — et c'est exactement ce qui a failli être planifié.
+
+## ADR-032 — Les mots que Zeli prononce vivent dans le depot
+
+**Date** 2026-12-03 · **Statut** acceptee
+
+**Contexte.** Le prompt systeme de l assistant etait tape a la main chez le
+fournisseur vocal. Trois pannes reelles en sont venues : reponse en anglais,
+salutation dite deux fois, adresse demandee au patient d un dentiste. Aucune ne
+pouvait etre diagnostiquee, parce qu aucune version du texte n existait ailleurs
+que dans une zone de saisie.
+
+**Decision.** `docs/VAPI_PROMPT.md` fait foi. Toute modification se fait la
+d abord, puis se recopie chez le fournisseur. `tests/prompt-vapi.test.ts` lie le
+prompt au code dans les deux sens : une variable envoyee doit etre utilisee, une
+variable utilisee doit etre envoyee.
+
+**Consequence.** Une etape manuelle subsiste — recopier et publier — et elle est
+assumee : l API du fournisseur permettrait de pousser le prompt, mais cela
+rendrait une livraison capable de modifier une ligne telephonique en service.
+La recopie reste un acte volontaire de la proprietaire.
+
+**Alternative ecartee.** Pousser le prompt depuis le code au deploiement. Un
+deploiement rate changerait alors ce que Zeli dit a de vrais clients.
+
+---

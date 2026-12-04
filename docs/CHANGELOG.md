@@ -3,6 +3,79 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.34.0] — 2026-12-03 — Audit complet : six problèmes, dont deux bloquants
+
+Aucune liste de bugs cette fois. Audit du projet entier : documentation contre
+code, base locale avec les 45 migrations, parcours de l'appel entrant, variables
+d'environnement, comptages de l'écran d'accueil.
+
+### 1. Bloquant — une voix impossible faisait raccrocher Zeli en anglais
+
+`provider: "azure"` était envoyé dès que l'entreprise n'avait choisi aucun
+fournisseur — y compris quand son identifiant de voix venait d'ElevenLabs. Le
+fournisseur vocal refuse ce couple, la demande d'assistant échoue, et il joue
+alors **son propre message d'erreur, en anglais**, avant de raccrocher.
+
+C'est le bug entendu en vrai : « elle répond, le service n'est pas disponible,
+en anglais, et elle raccroche. »
+
+Un couple fournisseur / identifiant douteux n'est plus envoyé. L'assistant garde
+alors la voix réglée chez le fournisseur : un couple choisi par l'entreprise et
+connu pour fonctionner. Le refus est consigné, donc visible sur l'écran de
+santé, avec sa raison en français.
+
+### 2. Bloquant — les statistiques comptaient les appels d'essai
+
+« Zeli, ces sept jours » comptait les appels d'essai hors du total des appels,
+mais comptait les **prospects** et les **rendez-vous** qu'ils avaient créés. Une
+journée de tests se lisait donc comme une journée de clients, sur l'écran censé
+répondre à « qu'est-ce qui demande mon attention maintenant ? ».
+
+Migration **0045** : une fonction `activite_zeli`, sur le modèle de
+`dashboard_counts`. Un prospect ou un rendez-vous né d'un appel d'essai ne
+compte pas ; né d'une saisie manuelle, il compte. Exercé sur une vraie base :
+un essai et un vrai appel donnent 1, 1, 1 — et non 1, 2, 2.
+
+Un relevé illisible affiche désormais une erreur. Trois zéros se liraient comme
+une semaine sans un seul appel, ce qui est une autre information.
+
+### 3. Important — la langue réglée ne servait à rien
+
+`sophie_configurations.language` était lue en base, puis jetée. Le réglage
+existait, rien ne l'utilisait, et Zeli pouvait répondre dans une autre langue
+que celle de l'entreprise. Elle part maintenant en variable.
+
+### 4. Important — le prompt de Zeli n'était versionné nulle part
+
+La moitié des mots que Zeli prononce vivait dans ce dépôt, l'autre moitié dans
+une zone de texte tapée à la main chez le fournisseur. Personne ne pouvait
+comparer deux versions. Trois pannes réelles venaient de là : la réponse en
+anglais, le « bonjour » dit deux fois, l'adresse demandée au patient d'un
+dentiste.
+
+`docs/VAPI_PROMPT.md` fait désormais foi, et huit tests lient le prompt au code :
+toute variable envoyée par le serveur doit être utilisée dans le prompt, et
+toute variable du prompt doit être réellement envoyée. C'est la garde qui
+manquait.
+
+### 5. Petit — une variable exigée que rien ne lit
+
+L'écran de santé réclamait `VOICE_PROVIDER`. Aucune ligne de code ne la lit : le
+fournisseur est choisi par le code, derrière l'abstraction de la section 11.
+Elle envoyait donc chercher sur Vercel un réglage sans effet.
+
+### 6. Petit — quatre variables de téléphonie à ne jamais remplir
+
+`.env.example` demandait un compte et des jetons de téléphonie. Le son d'un
+appel ne passe jamais par cette application (ADR-002) et aucune de ces variables
+n'est lue. Elles restent écrites, mais expliquées : une variable absente se fait
+chercher, une variable expliquée ne se cherche plus.
+
+### Vérifié
+
+632 tests · audit statique propre · lint propre · build réussi · 45 migrations
+appliquées sur une vraie base PostgreSQL, quatre scénarios exécutés.
+
 ## [0.33.0] — 2026-12-03 — Un écran qui affiche des valeurs par défaut sans le dire
 
 « Ça revient toujours sur Jamais. »

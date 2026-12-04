@@ -22,6 +22,8 @@
  * seule responsable du résultat.
  */
 
+import { fournisseurVoix, voixCoherente } from "./voix";
+
 export interface AccueilPourFournisseur {
   premierMessage: string;
   accueil: string;
@@ -47,6 +49,14 @@ export interface AccueilPourFournisseur {
    * sans qu'aucun message ne le dise.
    */
   voiceProvider: string;
+  /**
+   * La langue de la conversation, telle que l'entreprise l'a reglee.
+   *
+   * Elle etait lue en base puis jetee : la colonne existait, le reglage ne
+   * servait a rien. Elle part maintenant en variable, et le modele s'en sert
+   * pour ne pas repondre dans une autre langue que celle de l'entreprise.
+   */
+  langue: string;
 }
 
 export type MotifRefus =
@@ -105,18 +115,51 @@ export function reponseAssistant(
         annonce: accueil.annonce ?? "",
         comportement: accueil.comportement ?? "",
         lieuRendezVous: accueil.consigneLieu,
+        langue: accueil.langue,
       },
       firstMessage: accueil.premierMessage,
-      ...(accueil.voiceId
-        ? {
-            voice: {
-              provider: accueil.voiceProvider || "azure",
-              voiceId: accueil.voiceId,
-            },
-          }
-        : {}),
+      ...voixPourFournisseur(accueil),
     },
   };
+}
+
+/**
+ * L'override de voix, ou rien.
+ *
+ * Rien, c'est un choix : l'assistant garde alors la voix reglee chez le
+ * fournisseur. Un couple fournisseur/identifiant douteux, lui, fait echouer la
+ * demande d'assistant, et le client entend un message d'erreur en anglais.
+ */
+function voixPourFournisseur(
+  accueil: AccueilPourFournisseur,
+): { voice?: { provider: string; voiceId: string } } {
+  if (!accueil.voiceId || incoherenceVoix(accueil)) return {};
+  return {
+    voice: {
+      provider: fournisseurVoix(accueil.voiceProvider),
+      voiceId: accueil.voiceId,
+    },
+  };
+}
+
+/**
+ * Pourquoi la voix choisie n'a pas ete envoyee, en une phrase, ou `null`.
+ *
+ * La route s'en sert pour consigner l'incident : sans cela, l'entreprise
+ * garderait la voix par defaut sans qu'aucun ecran ne dise pourquoi.
+ */
+export function incoherenceVoix(
+  accueil: AccueilPourFournisseur,
+): string | null {
+  if (!accueil.voiceId) return null;
+  // Un fournisseur vide n'est pas une incoherence : c'est une absence, et
+  // l'absence vaut « voix standard ». C'est le couple REELLEMENT envoye qui
+  // se verifie, pas la valeur brute lue en base.
+  const verdict = voixCoherente(
+    fournisseurVoix(accueil.voiceProvider),
+    accueil.voiceId,
+  );
+  return verdict.ok ? null : verdict.raison;
 }
 
 export function reponseRefus(motif: MotifRefus): ReponseRefus {

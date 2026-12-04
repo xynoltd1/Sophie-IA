@@ -314,25 +314,31 @@ export default async function HomePage() {
 
       <section>
         <SectionTitle>Zeli, ces sept jours</SectionTitle>
-        <StatStrip
-          items={[
-            {
-              valeur: activite.appels,
-              label: "appels pris",
-              href: "/app/appels",
-            },
-            {
-              valeur: activite.prospects,
-              label: "prospects",
-              href: "/app/prospects",
-            },
-            {
-              valeur: activite.rendezVous,
-              label: "rendez-vous",
-              href: "/app/agenda",
-            },
-          ]}
-        />
+        {activite.appels === null ? (
+          // Un releve illisible s'annonce. Trois zeros se liraient comme une
+          // semaine sans un seul appel, ce qui est une autre information.
+          <ErrorState description="Le relevé des sept derniers jours n’a pas pu être lu. Vos appels, prospects et rendez-vous sont intacts : seuls ces trois nombres manquent." />
+        ) : (
+          <StatStrip
+            items={[
+              {
+                valeur: activite.appels,
+                label: "appels pris",
+                href: "/app/appels",
+              },
+              {
+                valeur: activite.prospects ?? 0,
+                label: "prospects",
+                href: "/app/prospects",
+              },
+              {
+                valeur: activite.rendezVous ?? 0,
+                label: "rendez-vous",
+                href: "/app/agenda",
+              },
+            ]}
+          />
+        )}
       </section>
     </div>
   );

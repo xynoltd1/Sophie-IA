@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.33.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-11-23**
+**Version** 0.34.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -198,7 +198,7 @@ appel **ne passe jamais par Vercel** : notre application n'expose que des outils
 appelés pendant la conversation (ADR-002) — c'est la contrainte la plus structurante du
 projet, et le premier critère de choix du fournisseur de voix.
 
-## Migrations — quarante
+## Migrations — quarante-cinq
 
 ```
 0001_extensions_and_helpers      extensions, set_updated_at, normalize_phone, slugify
@@ -634,6 +634,32 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Leçon de la 0.34.0 — un reglage qui ne sert a rien est un bug silencieux
+
+Trois defauts trouves le meme jour avaient la meme forme : une valeur lue, puis
+jetee.
+
+- `sophie_configurations.language` partait de la base et n arrivait nulle part.
+- `VOICE_PROVIDER` etait exigee par l ecran de sante et lue par personne.
+- `lieuRendezVous` etait envoyee au fournisseur avant que le prompt s en serve.
+
+Aucun des trois ne produit d erreur. Le typecheck passe, les tests passent, le
+build passe. Le seul symptome est un comportement faux, qu on ne decouvre qu en
+appelant un vrai numero.
+
+Deux gardes en sont nees :
+
+1. **`tests/prompt-vapi.test.ts`** : toute variable envoyee doit etre utilisee
+   dans `docs/VAPI_PROMPT.md`, et toute variable du prompt doit etre envoyee.
+2. **La comparaison `.env.example` / `process.env`** : une variable documentee
+   que rien ne lit est soit a brancher, soit a expliquer. Jamais a laisser.
+
+Et une regle : **les mots que Zeli prononce vivent dans le depot.** Ce qui est
+tape a la main chez le fournisseur ne se compare pas, ne se teste pas, et ne se
+corrige donc pas.
+
+---
 
 ## Leçon de la 0.33.0 — une colonne absente casse la requête entière
 

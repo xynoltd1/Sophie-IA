@@ -113,7 +113,12 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     key: "voice",
     label: "Zeli Voice (conversation temps réel)",
     status: "TESTED",
-    requiredEnv: ["VOICE_PROVIDER", "VOICE_API_KEY", "VOICE_WEBHOOK_SECRET"],
+    // `VOICE_PROVIDER` a ete retiree le 2026-12-03 : aucune ligne de code ne
+    // la lit. L ecran de sante la reclamait donc eternellement, et une
+    // variable exigee sans etre utilisee envoie chercher sur Vercel un
+    // reglage qui ne change rien. Le fournisseur est choisi par le code
+    // (`VapiVoiceProvider`), derriere l abstraction prevue par la section 11.
+    requiredEnv: ["VOICE_API_KEY", "VOICE_WEBHOOK_SECRET"],
     notes:
       "Exercé par de vrais appels les 22 et 23 octobre 2026 : Zeli répond en français, " +
       "appelle les huit outils métier, crée contact, demande et rendez-vous provisoire. " +

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { VapiVoiceProvider } from "@/lib/providers/voice/vapi";
 import { accueilPourNumero } from "@/lib/sophie/runtime";
 import {
+  incoherenceVoix,
   reponseAssistant,
   reponseRefus,
 } from "@/lib/sophie/assistant-response";
@@ -105,6 +106,19 @@ export async function POST(request: NextRequest) {
       // Aucun assistant déclaré : rien à personnaliser, et un assistant
       // inventé ici serait refusé par le fournisseur.
       return NextResponse.json(reponseRefus("SANS_ASSISTANT"));
+    }
+
+    // Une voix qu'on refuse d'envoyer se consigne. Sans cela, l'entreprise
+    // garde la voix par defaut et aucun ecran ne dit pourquoi : c'est
+    // exactement le silence que ce projet s'interdit.
+    const incoherence = incoherenceVoix(accueil);
+    if (incoherence) {
+      await signalerErreurFournisseur({
+        provider: "VOICE",
+        operation: "assistant-request",
+        message: `voix non appliquee : ${incoherence}`,
+        correlationId: numeroAppele,
+      });
     }
 
     return NextResponse.json(reponseAssistant(assistantId, accueil));
