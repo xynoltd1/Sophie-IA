@@ -115,6 +115,25 @@ const FERMEES_EXPRES = new Set([
   "audit_logs",
 ]);
 
+// Une table fermee expres n est sure que si personne ne la lit avec une
+// session utilisateur. RLS sans politique refuse tout : une telle lecture ne
+// leve pas d erreur de droits, elle rend zero ligne. L ecran afficherait donc
+// « aucune donnee » au lieu de « je n ai pas le droit », et le defaut pourrait
+// vivre des mois. Seul le client d administration doit toucher ces tables.
+for (const fichier of SOURCES) {
+  const source = lire(fichier);
+  if (!/createServerSupabase/.test(source)) continue;
+  if (/createAdminClient/.test(source)) continue;
+  for (const table of FERMEES_EXPRES) {
+    if (!new RegExp(`from\\("${table}"\\)`).test(source)) continue;
+    signaler(
+      "attention",
+      "isolation",
+      `${fichier} : lit « ${table} » avec une session utilisateur, alors que cette table est fermee a tout le monde. La lecture rendra zero ligne sans erreur.`,
+    );
+  }
+}
+
 for (const table of avecRls) {
   if (avecPolitique.has(table) || FERMEES_EXPRES.has(table)) continue;
   signaler(

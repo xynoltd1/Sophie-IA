@@ -247,3 +247,69 @@ elle échoue depuis trois semaines.
 **Écart restant, de nature juridique et non technique** : les durées par défaut sont un
 choix technique d'un an. Personne n'a validé qu'un an est correct pour une transcription
 d'appel en France ou en Belgique. Voir `LEGAL_COMPLIANCE.md`, point L5, et ADR-036.
+
+## Les droits d execution des fonctions (2026-12-04)
+
+Le conseiller de securite Supabase a releve quatre-vingt-neuf avertissements le
+4 decembre 2026. Resultat de l examen :
+
+| Constat | Nombre | Verdict |
+|---|---|---|
+| Fonction `security definer` executable par `anon` | 34 | **faille reelle**, corrigee par la migration 0046 |
+| Fonction `security definer` executable par `authenticated` | 46 | la plupart portent leur propre controle d appartenance ; quatre non, corrigees |
+| Fonction sans `search_path` fixe | 8 | corrigees par `alter function` |
+| Protection des mots de passe divulgues desactivee | 1 | reglage du tableau de bord Supabase, action de la proprietaire |
+| RLS active sans politique | 3 | **volontaire**, voir plus bas |
+
+### La cause
+
+PostgreSQL accorde EXECUTE a PUBLIC a la creation d une fonction, et PUBLIC
+contient `anon` et `authenticated`. Chaque fonction livree etait donc ouverte
+par defaut. Seules les quatorze de la migration 0041 avaient ete refermees.
+
+`security definer` fait tomber les politiques RLS a l interieur de la fonction.
+Une fonction qui recoit un identifiant d organisation sans verifier l appelant
+rend donc les donnees de n importe quelle entreprise a qui connait cet
+identifiant. Quatre fonctions etaient dans ce cas, dont `release_expired_holds`
+qui **ecrit** : un visiteur sans compte pouvait liberer les creneaux retenus
+d une entreprise.
+
+### Les deux retraits necessaires
+
+Retirer PUBLIC ne retire pas un droit accorde directement a un role, et
+retirer un role ne retire pas un droit detenu via PUBLIC. Les deux retraits
+sont donc faits, un par un. L oubli du second laissait `authenticated` appeler
+`release_expired_holds` — constate sur une vraie base, pas suppose.
+
+### Ce qui reste ouvert, et pourquoi
+
+- `proposal_by_token` et `respond_to_proposal` restent ouvertes a `anon`. Elles
+  servent la page `/rdv/[token]` : le client repond a une proposition d horaire
+  sans compte, et le jeton EST l authentification.
+- Huit fonctions utilitaires (`slugify`, `normalize_phone`, `set_updated_at`…)
+  restent executables par tous. Elles sont `security invoker` : elles tournent
+  avec les droits de l appelant, donc RLS s applique. Leur retirer EXECUTE
+  casserait les ecritures, car certaines sont evaluees dans des contraintes et
+  des politiques.
+
+### Les trois tables sans politique sont voulues
+
+`provider_credentials`, `audit_logs` et `search_console_connection` ont RLS
+active et aucune politique : elles sont donc fermees a tout le monde, et seul
+le serveur les atteint avec la cle de service. C est le reglage correct pour
+des secrets chiffres, un journal d audit et une connexion de plateforme. Une
+politique de lecture y serait une fuite.
+
+Le controle n°11 de `scripts/audit.mjs` interdit qu un ecran les lise avec une
+session utilisateur : une telle lecture ne leve pas d erreur, elle rend zero
+ligne, et l ecran dirait « aucune donnee » au lieu de dire la verite.
+
+### La preuve
+
+`scripts/base-locale/04_droits_anon.sql`, sur une vraie base PostgreSQL :
+`anon` et `authenticated` recoivent une erreur de droits sur les quatre
+fonctions du serveur, le serveur passe, le lien de rendez-vous reste ouvert, et
+deux requetes sur `pg_proc` rendent zero ligne — aucune fonction
+`security definer` ouverte a `anon`, aucune sans chemin de recherche fixe.
+
+---

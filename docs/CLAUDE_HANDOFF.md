@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.34.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.35.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -198,7 +198,7 @@ appel **ne passe jamais par Vercel** : notre application n'expose que des outils
 appelés pendant la conversation (ADR-002) — c'est la contrainte la plus structurante du
 projet, et le premier critère de choix du fournisseur de voix.
 
-## Migrations — quarante-cinq
+## Migrations — quarante-six
 
 ```
 0001_extensions_and_helpers      extensions, set_updated_at, normalize_phone, slugify
@@ -634,6 +634,34 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Leçon de la 0.35.0 — un droit se retire DEUX fois
+
+`revoke ... from public` ne retire pas un droit accorde directement a un role.
+`revoke ... from authenticated` ne retire pas un droit detenu via PUBLIC. Les
+deux retraits sont necessaires, et aucun ne remplace l autre.
+
+C est ce qui a laisse `authenticated` appeler `release_expired_holds` apres un
+premier passage de la migration 0046. Trouve parce que le scenario s execute
+sur une vraie base et echoue fort (`raise exception 'FAILLE'`), pas parce que
+j avais relu le SQL.
+
+Trois regles qui en decoulent :
+
+1. **Toute fonction livree est ouverte a `anon` par defaut.** PostgreSQL
+   accorde EXECUTE a PUBLIC a la creation. Une fonction `security definer`
+   ainsi ouverte contourne RLS pour un visiteur sans compte.
+2. **Les signatures viennent de `pg_proc`**, jamais d une recopie a la main :
+   une surcharge oubliee reste ouverte en silence.
+3. **Le chemin de recherche se fixe par `alter function`**, pas par un
+   `drop` + `create` : supprimer une fonction effface ses droits.
+
+Et une sur la verification : `next build` ne typecheck pas les fichiers de
+test. La 0.34.0 est partie avec une erreur de typage dans un test parce que
+j avais lance les commandes a la main en oubliant `tsc`. **Une seule commande
+avant chaque livraison : `npm run check`.**
+
+---
 
 ## Leçon de la 0.34.0 — un reglage qui ne sert a rien est un bug silencieux
 

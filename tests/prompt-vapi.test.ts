@@ -113,8 +113,10 @@ describe("prompt du fournisseur vocal", () => {
   it("les outils nommes dans le prompt existent dans le code", async () => {
     const { SOPHIE_TOOLS } = await import("@/lib/sophie/tools");
     const connus = new Set(SOPHIE_TOOLS.map((t) => t.definition.name));
-    const cites = [...TEXTE.matchAll(/\b([a-z]+_[a-z_]+)\b/g)].map((m) => m[1]);
-    const outils = cites.filter((n) => n.includes("_") && !n.startsWith("http"));
+    const cites = [...TEXTE.matchAll(/\b([a-z]+_[a-z_]+)\b/g)]
+      .map((m) => m[1])
+      .filter((n): n is string => typeof n === "string");
+    const outils = cites.filter((n) => !n.startsWith("http"));
     expect(outils.length).toBeGreaterThan(4);
     for (const nom of new Set(outils)) {
       expect(connus, `le prompt cite ${nom}, absent du code`).toContain(nom);

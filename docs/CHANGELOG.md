@@ -3,6 +3,96 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.35.0] — 2026-12-04 — Trente-quatre fonctions ouvertes à un inconnu
+
+Le conseiller de sécurité Supabase a rendu **89 avertissements**, et non les
+trois lignes d'information visibles en haut de la liste. Le plus grave : 34
+fonctions `security definer` appelables par le rôle `anon`, c'est-à-dire par
+n'importe qui, sans compte.
+
+### La cause
+
+PostgreSQL accorde EXECUTE à PUBLIC quand on crée une fonction. PUBLIC contient
+`anon` et `authenticated`. Chaque fonction livrée était donc ouverte par défaut,
+et seules les quatorze de la migration 0041 avaient été refermées.
+
+`security definer` fait tomber les politiques RLS à l'intérieur de la fonction.
+Une fonction qui reçoit un identifiant d'entreprise sans vérifier l'appelant
+rend donc les données de n'importe quelle entreprise à qui connaît cet
+identifiant.
+
+Quatre fonctions étaient dans ce cas :
+
+| Fonction | Ce qu'elle faisait |
+|---|---|
+| `release_expired_holds` | **écrit** : libère les créneaux retenus d'une entreprise |
+| `call_is_test` | lit un appel |
+| `recording_allowed` | lit la politique d'enregistrement |
+| `resolve_recording_notice` | lit le texte de l'annonce légale |
+
+La première est la plus grave : un visiteur sans compte pouvait libérer les
+créneaux retenus d'une entreprise dont il ne connaissait que l'identifiant.
+Aucune des quatre n'est appelée par le navigateur.
+
+### La correction — migration 0046
+
+Les droits sont retirés à PUBLIC **et** à `anon` **et** à `authenticated`, un
+par un. Les deux retraits sont nécessaires : retirer PUBLIC ne retire pas un
+droit accordé directement à un rôle, et l'inverse non plus. L'oubli du second
+laissait `authenticated` appeler `release_expired_holds` — constaté sur une
+vraie base, pas supposé.
+
+Puis les droits sont réaccordés : `service_role` pour tout, `authenticated`
+sauf pour les quatre fonctions du serveur, `anon` seulement pour
+`proposal_by_token` et `respond_to_proposal`, qui servent le lien de rendez-vous
+envoyé par SMS — le jeton y fait l'authentification.
+
+Les signatures viennent de `pg_proc` et non d'une recopie à la main : une
+surcharge oubliée serait restée ouverte sans que rien ne le signale.
+
+### Huit fonctions sans chemin de recherche fixe
+
+Une fonction `security definer` sans `search_path` résout ses noms de tables
+selon le chemin de l'appelant. C'est la voie classique d'escalade de
+privilèges. Corrigé par `alter function`, qui ne réécrit pas le corps et
+n'effface pas les droits qu'on vient de poser.
+
+### Ce qui reste ouvert, et pourquoi c'est juste
+
+Huit fonctions utilitaires restent appelables par tous. Elles sont
+`security invoker` : elles tournent avec les droits de l'appelant, donc RLS
+s'applique. Leur retirer EXECUTE casserait les écritures, car certaines sont
+évaluées dans des contraintes et des politiques.
+
+Les trois tables signalées « RLS sans politique » — `provider_credentials`,
+`audit_logs`, `search_console_connection` — sont fermées **exprès**. Seul le
+serveur les atteint. Un dixième contrôle d'audit existait déjà pour les
+reconnaître ; un onzième interdit maintenant qu'un écran les lise avec une
+session utilisateur, car une telle lecture rend zéro ligne sans erreur.
+
+### La preuve, sur une vraie base
+
+`scripts/base-locale/04_droits_anon.sql` : `anon` et `authenticated` reçoivent
+une erreur de droits sur les quatre fonctions du serveur, le serveur passe, le
+lien de rendez-vous reste ouvert, et deux requêtes sur `pg_proc` rendent **zéro
+ligne** — aucune fonction `security definer` ouverte à `anon`, aucune sans
+chemin de recherche fixe. Le scénario vérifie la propriété et non une liste de
+noms : une fonction livrée demain est couverte sans y toucher.
+
+### Un défaut dans ma propre vérification
+
+La 0.34.0 est partie avec une erreur de typage dans un fichier de test.
+`next build` ne vérifie pas les fichiers de test, et j'avais lancé les quatre
+commandes à la main en oubliant `tsc`. `npm run check` fait maintenant les cinq
+d'un coup — typecheck, lint, tests, audit, build — et c'est la seule commande à
+lancer avant une livraison.
+
+### Vérifié
+
+639 tests · audit statique propre · lint propre · typecheck propre · build
+réussi · 46 migrations appliquées sur une vraie base PostgreSQL, cinq scénarios
+exécutés.
+
 ## [0.34.0] — 2026-12-03 — Audit complet : six problèmes, dont deux bloquants
 
 Aucune liste de bugs cette fois. Audit du projet entier : documentation contre
