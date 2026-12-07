@@ -33,7 +33,11 @@ export default async function AgendaPage() {
   const CHAMPS =
     "id, title, starts_at, ends_at, status, city, contact_id, external_sync_error";
 
-  const [rdvRes, depassesRes, agendaRes] = await Promise.all([
+  const dansQuinzeJours = new Date(
+    Date.now() + 15 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+
+  const [rdvRes, depassesRes, occupeRes, agendaRes] = await Promise.all([
     supabase
       .from("appointments")
       .select(CHAMPS)
@@ -59,6 +63,26 @@ export default async function AgendaPage() {
       .order("starts_at", { ascending: false })
       .limit(20),
 
+    // Les heures occupées dans l'agenda externe du professionnel.
+    //
+    // Elles ne sont pas des rendez-vous : personne ne les a pris dans
+    // Zelicall, et il n'y a rien à accorder. Mais ce sont elles qui expliquent
+    // pourquoi Zeli ne propose pas une heure. Sans elles à l'écran, un
+    // professionnel qui voit sa journée vide ne comprend pas qu'on ait refusé
+    // 9 h à son client.
+    //
+    // Seules les occupations « opaque » comptent : un événement auquel il a
+    // répondu « non » ne l'occupe pas, et l'afficher serait trompeur.
+    supabase
+      .from("calendar_busy_blocks")
+      .select("id, summary, starts_at, ends_at, is_all_day")
+      .eq("organization_id", activeOrganization.organization_id)
+      .eq("transparency", "opaque")
+      .gte("ends_at", maintenant)
+      .lt("starts_at", dansQuinzeJours)
+      .order("starts_at")
+      .limit(100),
+
     getCalendarState(activeOrganization.organization_id),
   ]);
 
@@ -69,13 +93,48 @@ export default async function AgendaPage() {
 
   const depasses = (depassesRes.data ?? []) as typeof rendezVous;
 
+  const occupations = (occupeRes.data ?? []) as {
+    id: string;
+    summary: string | null;
+    starts_at: string;
+    ends_at: string;
+    is_all_day: boolean;
+  }[];
+
   const calendrier = agendaRes;
 
+  /**
+   * Une ligne de la journée : un rendez-vous, ou une heure déjà prise
+   * ailleurs.
+   *
+   * Les deux apparaissent dans la même colonne et dans l'ordre des heures,
+   * parce que c'est ainsi que se vit une journée. Ce qui les distingue est
+   * visible — couleur, étiquette, absence de boutons — mais elles ne sont pas
+   * reléguées dans deux listes séparées, ce qui obligerait à les recoudre de
+   * tête pour savoir si l'après-midi est libre.
+   */
+  type Ligne =
+    | { genre: "rdv"; debut: string; rdv: (typeof rendezVous)[number] }
+    | { genre: "occupe"; debut: string; bloc: (typeof occupations)[number] };
+
+  const lignes: Ligne[] = [
+    ...rendezVous.map((rdv) => ({
+      genre: "rdv" as const,
+      debut: rdv.starts_at,
+      rdv,
+    })),
+    ...occupations.map((bloc) => ({
+      genre: "occupe" as const,
+      debut: bloc.starts_at,
+      bloc,
+    })),
+  ].sort((a, b) => a.debut.localeCompare(b.debut));
+
   // Regroupement par jour : un artisan raisonne en journées, pas en liste.
-  const parJour = new Map<string, typeof rendezVous>();
-  for (const rdv of rendezVous) {
-    const cle = formatDay(rdv.starts_at);
-    parJour.set(cle, [...(parJour.get(cle) ?? []), rdv]);
+  const parJour = new Map<string, Ligne[]>();
+  for (const ligne of lignes) {
+    const cle = formatDay(ligne.debut);
+    parJour.set(cle, [...(parJour.get(cle) ?? []), ligne]);
   }
 
   return (
@@ -114,7 +173,11 @@ export default async function AgendaPage() {
         <SectionTitle>À venir</SectionTitle>
         {rdvRes.error ? (
           <ErrorState description="Vos rendez-vous n’ont pas pu être chargés." />
-        ) : rendezVous.length === 0 ? (
+        ) : lignes.length === 0 ? (
+          /* `lignes`, et non `rendezVous` : une journée sans rendez-vous mais
+             pleine d'occupations venues de l'agenda externe n'est pas vide.
+             La déclarer vide cacherait précisément ce qui explique pourquoi
+             Zeli ne propose rien. */
           <EmptyState
             title="Aucun rendez-vous à venir"
             description="Réservez un créneau ci-dessus, ou attendez que Zeli en propose."
@@ -130,7 +193,36 @@ export default async function AgendaPage() {
                   <span aria-hidden className="h-px flex-1 bg-line" />
                 </h3>
                 <ul className="flex flex-col gap-2">
-                  {liste.map((rdv) => (
+                  {liste.map((ligne) =>
+                    ligne.genre === "occupe" ? (
+                      /* Une heure prise ailleurs. Rien à accorder, rien à
+                         refuser : aucun bouton. L'intitulé vient de l'agenda
+                         externe quand il y en a un, sinon on dit seulement
+                         « Occupé » — le contenu des événements n'est pas
+                         stocké, et on n'invente pas ce qu'on ignore. */
+                      <li key={`occupe-${ligne.bloc.id}`}>
+                        <div className="flex items-start gap-3.5 rounded-xl border border-dashed border-line px-4 py-3 text-ink-soft">
+                          <span className="tabular shrink-0 text-lg font-semibold leading-tight">
+                            {ligne.bloc.is_all_day
+                              ? "—"
+                              : formatTime(ligne.bloc.starts_at)}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-medium">
+                              {ligne.bloc.summary?.trim() || "Occupé"}
+                            </p>
+                            <p className="text-sm">
+                              {ligne.bloc.is_all_day
+                                ? "toute la journée"
+                                : `jusqu’à ${formatTime(ligne.bloc.ends_at)}`}
+                              {" · votre agenda Google"}
+                            </p>
+                          </div>
+                          <Badge ton="neutre">Pris ailleurs</Badge>
+                        </div>
+                      </li>
+                    ) : (
+                      ((rdv) => (
                     <li key={rdv.id}>
                       <Sheet
                         tone={
@@ -172,7 +264,9 @@ export default async function AgendaPage() {
                         />
                       </Sheet>
                     </li>
-                  ))}
+                      ))(ligne.rdv)
+                    ),
+                  )}
                 </ul>
               </div>
             ))}

@@ -3,6 +3,105 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.45.0] — 2026-12-07 — L'agenda montre enfin pourquoi une heure est refusée
+
+Demande : « est-ce qu'on peut afficher dans l'agenda les heures déjà occupées
+dans Google, différentes des créneaux réservés ici ? »
+
+Oui, et c'était le chaînon manquant de toute la matinée.
+
+### Le problème que cela résout
+
+`available_slots` refuse un créneau dès qu'une occupation importée le
+recouvre. Le professionnel, lui, ouvrait son agenda, le voyait vide, et ne
+comprenait pas que Zeli ait refusé 9 h à sa cliente.
+
+Les deux écrans étaient d'accord sur les faits et en désaccord sur ce qu'ils
+montraient : le calcul tenait compte de l'agenda Google, l'affichage non.
+
+### Ce qui change
+
+Les heures occupées apparaissent dans la journée, **mêlées aux rendez-vous et
+dans l'ordre des heures**. Deux listes séparées auraient obligé à recoudre la
+journée de tête pour savoir si l'après-midi est libre.
+
+Ce qui les distingue se voit sans être expliqué : bordure en pointillés,
+couleur atténuée, étiquette « Pris ailleurs », mention « votre agenda
+Google », et **aucun bouton**. Il n'y a rien à accorder ni à refuser : ce ne
+sont pas des rendez-vous.
+
+### Trois précautions
+
+- Seules les occupations `opaque` sont montrées. Un événement auquel le
+  professionnel a répondu « non » ne l'occupe pas, et l'afficher ferait croire
+  à une journée pleine.
+- L'intitulé n'est jamais inventé : la table ne stocke pas le contenu des
+  événements, seulement leur emprise horaire et un intitulé facultatif. Sans
+  intitulé, la ligne dit simplement « Occupé ».
+- Une journée sans rendez-vous mais pleine d'occupations n'est plus déclarée
+  vide — c'est exactement le cas qui cachait l'explication.
+
+### Vérifié
+
+681 tests · audit statique propre · lint, typecheck et build verts.
+
+## [0.44.0] — 2026-12-07 — L'agenda pouvait avoir vingt-quatre heures de retard
+
+Question posée : « et si on allait chercher les heures occupées dans Google
+toutes les heures, pour les mettre dans un tableau que Zeli consulte ? »
+
+C'est exactement le dessin existant. `available_slots` ne lit **jamais**
+Google pendant un appel : il lit la table `calendar_busy_blocks`, remplie par
+la synchronisation. Un appel téléphonique ne peut pas attendre un service
+externe.
+
+Ce qui manquait n'était pas le tableau. C'était la fréquence — et une
+affirmation fausse qui empêchait de la voir.
+
+### Ce que le code affirmait
+
+> « Les notifications de Google sont le chemin normal, mais elles expirent et
+> peuvent se perdre. Ce travail planifié est le filet. »
+
+### Ce qui est vrai
+
+`GoogleCalendarProvider.watch()` est écrit. `calendar_connections` porte une
+colonne `channel_expires_at`. Et pourtant :
+
+- **rien n'appelle `watch()`** ;
+- **aucune route ne reçoit ces notifications** ;
+- **`channel_expires_at` n'est jamais écrite**.
+
+Il n'y a donc pas de filet et de chemin normal : il y a deux chemins, et c'est
+tout. La tâche planifiée une fois par jour, et `ensureCalendarFresh` au début
+de chaque appel. Entre deux appels, l'agenda peut avoir vingt-quatre heures de
+retard.
+
+Une capacité à moitié construite est pire qu'une absence : elle se lit comme
+une garantie, et personne ne cherche la cause.
+
+### La sortie, sans changer de forfait
+
+`jobAutorise` accepte déjà deux secrets, dont `JOB_RUNNER_SECRET`, prévu pour
+un ordonnanceur extérieur. `pg_cron`, chez Supabase, peut appeler l'adresse de
+synchronisation toutes les quinze minutes, gratuitement — là où Vercel Hobby
+refuse mieux qu'une fois par jour (ADR-024).
+
+La marche à suivre complète est dans `docs/DEPLOYMENT.md` : créer le secret,
+le poser sur Vercel, programmer la tâche chez Supabase, et la vérifier le
+lendemain dans `cron.job_run_details`.
+
+### Le test qui garde la description honnête
+
+`tests/fraicheur-agenda.test.ts` vérifie que personne n'appelle `watch()`. Le
+jour où les notifications seront réellement branchées, il échouera — et la
+description devra être corrigée dans le même changement, au lieu de rester
+fausse pendant des mois.
+
+### Vérifié
+
+675 tests · audit statique propre · lint, typecheck et build verts.
+
 ## [0.43.0] — 2026-12-07 — « 1 rendez-vous à valider » menait à une page vide
 
 L'accueil annonçait **1 rendez-vous à valider**. On clique, on arrive sur

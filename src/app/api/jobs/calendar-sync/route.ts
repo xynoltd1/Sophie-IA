@@ -11,15 +11,32 @@ export const maxDuration = 60;
 /**
  * Synchronisation périodique des agendas.
  *
- * Les notifications de Google sont le chemin normal, mais elles expirent et
- * peuvent se perdre. Ce travail planifié est le filet : il rattrape les
- * connexions dont la dernière synchronisation est trop ancienne.
+ * ## Ce qui rafraîchit réellement l'agenda, au 7 décembre 2026
  *
- * Il ne tourne qu'une fois par jour : un compte Vercel Hobby n'autorise pas
- * mieux, et un déploiement portant une fréquence supérieure est refusé avant
- * même la compilation (ADR-024). La fraîcheur réelle vient donc de
- * `ensureCalendarFresh`, appelée au moment où une réponse en dépend. Ce travail
- * ne sert plus qu'aux connexions que personne n'a consultées depuis longtemps.
+ * 1. Ce travail planifié, **une fois par jour**. Un compte Vercel Hobby
+ *    n'autorise pas mieux : un déploiement portant une fréquence supérieure
+ *    est refusé avant même la compilation (ADR-024).
+ * 2. `ensureCalendarFresh`, au début de chaque appel (0.39.0), pendant que la
+ *    phrase d'accueil se joue.
+ *
+ * Et c'est tout.
+ *
+ * ## Ce qui n'existe PAS, malgré les apparences
+ *
+ * `GoogleCalendarProvider.watch()` est écrit, et `calendar_connections` porte
+ * une colonne `channel_expires_at`. On pourrait croire que Google prévient
+ * l'application à chaque changement. **Rien n'appelle `watch()`, aucune route
+ * ne reçoit ces notifications, et `channel_expires_at` n'est jamais écrite.**
+ *
+ * Une capacité à moitié construite est pire qu'une absence : elle se lit comme
+ * une garantie. Tant que ces trois pièces manquent, l'agenda peut avoir
+ * jusqu'à vingt-quatre heures de retard entre deux appels.
+ *
+ * ## La sortie, sans changer de forfait
+ *
+ * `JOB_RUNNER_SECRET` existe pour qu'un autre ordonnanceur appelle cette
+ * adresse. `pg_cron` chez Supabase peut la déclencher toutes les quinze
+ * minutes, gratuitement. Voir `docs/DEPLOYMENT.md`.
  *
  * Déclenché par Vercel Cron. Protégé par un secret partagé, sinon n'importe qui
  * pourrait le déclencher en boucle et épuiser le quota Google.

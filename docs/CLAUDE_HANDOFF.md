@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.43.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.45.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -634,6 +634,39 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Lecon de la 0.45.0 — ce qui entre dans un calcul doit se voir a l ecran
+
+`available_slots` tenait compte des occupations importees de l agenda externe.
+L ecran de l agenda, non. Le calcul et l affichage etaient d accord sur les
+faits et en desaccord sur ce qu ils montraient.
+
+Resultat : une journee qui paraissait vide, des creneaux refuses sans raison
+visible, et une matinee passee a chercher un defaut qui n existait pas.
+
+**Toute donnee qui entre dans une decision doit etre visible la ou cette
+decision se lit.** Sinon le professionnel ne peut ni verifier ni corriger : il
+ne peut que douter.
+
+---
+
+## Lecon de la 0.44.0 — une capacite a moitie construite se lit comme une garantie
+
+`watch()` existait, la colonne `channel_expires_at` existait, et le
+commentaire annoncait que les notifications de Google etaient « le chemin
+normal ». Trois signes concordants, et aucun des trois ne tenait : rien
+n appelait `watch()`, aucune route ne recevait les notifications, la colonne
+n etait jamais ecrite.
+
+Resultat : personne ne cherchait pourquoi l agenda avait vingt-quatre heures
+de retard, puisque le code disait qu il etait tenu a jour en continu.
+
+**Du code ecrit mais jamais appele doit etre signale comme tel a l endroit ou
+on le lirait comme une promesse.** Et quand c est possible, un test fige
+l etat reel : `tests/fraicheur-agenda.test.ts` echouera le jour ou `watch()`
+sera branche, forcant la description a changer en meme temps.
+
+---
 
 ## Lecon de la 0.43.0 — un compteur doit mener a ce qu il compte
 

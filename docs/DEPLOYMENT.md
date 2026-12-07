@@ -485,3 +485,76 @@ d'environnement nouvelle, aucune route d'API nouvelle. La migration `0037` doit
 être appliquée, sans quoi les cinq pages ne sont pas réglables depuis la
 console — elles s'affichent quand même, en `noindex`, ce qui est le
 comportement voulu par défaut.
+
+## Rafraîchir l'agenda plus souvent qu'une fois par jour (2026-12-07)
+
+### Le problème
+
+`available_slots` ne lit jamais Google pendant un appel. Il lit la table
+`calendar_busy_blocks`, remplie par la synchronisation. C'est le bon dessin :
+un appel téléphonique ne peut pas attendre un service externe.
+
+Mais cette table n'est remplie que par deux chemins :
+
+1. la tâche planifiée Vercel, **une fois par jour** (ADR-024 : un compte Hobby
+   n'autorise pas mieux, et un déploiement plus fréquent est refusé) ;
+2. `ensureCalendarFresh`, au début de chaque appel.
+
+Entre deux appels, l'agenda peut donc avoir jusqu'à vingt-quatre heures de
+retard. Les notifications de Google ne comblent pas ce trou : `watch()` est
+écrit mais **jamais appelé**, et aucune route ne reçoit ces notifications.
+
+### La sortie, sans changer de forfait Vercel
+
+`jobAutorise` accepte deux secrets : celui de l'hébergeur (`CRON_SECRET`) et
+`JOB_RUNNER_SECRET`, prévu exactement pour un ordonnanceur extérieur.
+`pg_cron`, chez Supabase, peut appeler l'adresse toutes les quinze minutes.
+
+**1. Créer le secret**, dans un terminal :
+
+```
+[Convert]::ToBase64String((1..32|%{Get-Random -Max 256}))
+```
+
+**2. L'ajouter sur Vercel** : Settings → Environment Variables →
+`JOB_RUNNER_SECRET`, pour Production. Puis redéployer.
+
+**3. Chez Supabase**, dans l'éditeur SQL, en remplaçant les deux valeurs :
+
+```sql
+-- Les deux extensions s'activent depuis Database → Extensions, pas ici :
+-- `create extension` demande des droits que l'éditeur SQL n'a pas toujours.
+
+select cron.schedule(
+  'agenda-toutes-les-15-minutes',
+  '*/15 * * * *',
+  $$
+  select net.http_get(
+    url := 'https://VOTRE-DOMAINE/api/jobs/calendar-sync',
+    headers := '{"Authorization": "Bearer VOTRE_SECRET"}'::jsonb
+  );
+  $$
+);
+```
+
+**4. Vérifier**, le lendemain :
+
+```sql
+select jobname, schedule, active from cron.job;
+select status, return_message, start_time
+from cron.job_run_details order by start_time desc limit 10;
+```
+
+### Ce que le secret devient
+
+Il est écrit dans la définition de la tâche, donc lisible dans `cron.job` par
+le propriétaire de la base. Il ne donne aucun accès aux données : il déclenche
+une synchronisation, rien d'autre. Ne jamais y mettre la clé de service.
+
+### Ce que cela ne remplace pas
+
+`ensureCalendarFresh` reste appelé au début de chaque appel. Un client peut
+réserver dans Google trois minutes avant de téléphoner, et aucune fréquence ne
+rattrape cela. Avec une synchronisation toutes les quinze minutes, cette
+vérification trouvera simplement un agenda déjà à jour et rendra la main tout
+de suite.

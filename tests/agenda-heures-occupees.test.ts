@@ -1,0 +1,54 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+/**
+ * L agenda montre aussi les heures prises dans l agenda externe.
+ *
+ * ## Pourquoi
+ *
+ * `available_slots` refuse un creneau quand une occupation importee le
+ * recouvre. Le professionnel, lui, voyait une journee vide et ne comprenait
+ * pas qu on ait refuse 9 h a son client. Vu le 2026-12-07 : le premier
+ * creneau libre etait 10 h 30, et rien a l ecran ne disait pourquoi.
+ *
+ * Ces heures ne sont pas des rendez-vous. Personne ne les a prises dans
+ * Zelicall, il n y a rien a accorder ni a refuser. Elles expliquent.
+ */
+const PAGE = readFileSync("src/app/(app)/app/agenda/page.tsx", "utf8");
+
+describe("heures occupees dans l agenda", () => {
+  it("elles sont lues depuis la table des occupations importees", () => {
+    expect(PAGE).toContain('.from("calendar_busy_blocks")');
+  });
+
+  it("seules les occupations qui bloquent vraiment sont montrees", () => {
+    // Un evenement auquel le professionnel a repondu « non » ne l occupe pas,
+    // et l afficher ferait croire a une journee pleine.
+    expect(PAGE).toContain('.eq("transparency", "opaque")');
+  });
+
+  it("elles se melent aux rendez-vous dans l ordre des heures", () => {
+    // Deux listes separees obligeraient a recoudre la journee de tete pour
+    // savoir si l apres-midi est libre.
+    expect(PAGE).toContain('genre: "occupe"');
+    expect(PAGE).toContain("a.debut.localeCompare(b.debut)");
+  });
+
+  it("elles n offrent aucun bouton d accord ou de refus", () => {
+    const bloc = PAGE.slice(PAGE.indexOf('ligne.genre === "occupe"'));
+    const carte = bloc.slice(0, bloc.indexOf("</li>"));
+    expect(carte).not.toContain("AppointmentActions");
+    expect(carte).toContain("Pris ailleurs");
+  });
+
+  it("l intitule n est jamais invente", () => {
+    // La table ne stocke pas le contenu des evenements, seulement leur
+    // emprise horaire et un intitule facultatif.
+    expect(PAGE).toContain('ligne.bloc.summary?.trim() || "Occupé"');
+  });
+
+  it("une journee sans rendez-vous mais occupee n est pas declaree vide", () => {
+    expect(PAGE).toContain("lignes.length === 0");
+    expect(PAGE).not.toContain("rendezVous.length === 0");
+  });
+});
