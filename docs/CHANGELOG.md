@@ -3,6 +3,65 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.51.0] — 2026-12-07 — L'application interdisait le micro sur toutes ses pages
+
+L'écran « Essayer Zeli » affichait « la connexion au fournisseur vocal a
+échoué ». La clé était bonne, l'assistant aussi.
+
+### La cause, trouvée en faisant tourner le greffon pour de vrai
+
+Le greffon vocal exécuté dans un vrai navigateur donne l'étape exacte :
+
+```
+stage: "microphone-preflight"
+error: "Cannot read properties of undefined (reading 'getUserMedia')"
+```
+
+L'en-tête de sécurité de l'application disait :
+
+```
+Permissions-Policy: camera=(), geolocation=(self), microphone=()
+```
+
+**Micro interdit sur toutes les pages.** Aucune configuration n'aurait pu y
+changer quoi que ce soit, et l'écran ne pouvait pas fonctionner — jamais.
+
+### La correction
+
+Le micro est autorisé sur `/app/sophie/essai`, et sur cette page seulement.
+`(self)` : un script tiers injecté n'y a toujours pas accès, et le navigateur
+demande de toute façon l'accord de la personne. La caméra reste interdite
+partout.
+
+L'exception doit venir **après** la règle générale : Next applique toutes les
+règles qui correspondent, et c'est la dernière qui l'emporte pour un même
+en-tête. Placée avant, elle était écrasée en silence. Vérifié en lançant le
+serveur et en lisant l'en-tête — pas en le supposant.
+
+### Le message d'erreur disait n'importe quoi
+
+« Vérifiez la clé publique et votre micro » : deux pistes, aucune n'était la
+bonne, et la vraie raison était jetée. L'écran affiche maintenant ce que le
+fournisseur répond, avec l'étape où ça a lâché.
+
+Un message d'erreur qui cache la cause fait perdre plus de temps qu'il n'en
+épargne.
+
+### Un banc d'essai, pour ne plus livrer sans avoir exécuté
+
+`scripts/banc-vocal/` fait tourner le greffon dans un vrai navigateur, sans
+compte ni clé valable, et rend l'erreur telle qu'elle est. Il a donné la
+réponse en une minute, après trois allers-retours.
+
+Il ne prouve pas qu'un appel aboutit — cela demande une vraie clé et un vrai
+micro. Il prouve que le greffon se charge, que nos paramètres sont acceptés,
+et ce qui manque quand ça échoue.
+
+### Vérifié
+
+719 tests · audit statique propre · lint, typecheck et build verts · en-têtes
+lus sur un serveur réellement démarré.
+
 ## [0.50.1] — 2026-12-07 — L'essai ne cherchait l'assistant qu'à un seul endroit
 
 « Aucun assistant n'est rattaché à votre ligne », alors que les vrais appels

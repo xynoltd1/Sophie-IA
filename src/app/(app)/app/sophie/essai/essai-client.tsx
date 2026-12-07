@@ -14,6 +14,34 @@ interface Ligne {
 }
 
 /**
+ * Ce qu'une erreur dit d'elle-même, en une phrase lisible.
+ *
+ * Le fournisseur vocal renvoie tantôt une `Error`, tantôt une réponse HTTP,
+ * tantôt un objet quelconque. Les afficher en « [object Object] » revient à
+ * ne rien afficher.
+ */
+function raison(cause: unknown): string {
+  if (!cause) return "raison non communiquée";
+  if (typeof cause === "string") return cause;
+  if (cause instanceof Error) return cause.message;
+
+  const o = cause as { message?: unknown; error?: unknown; statusText?: unknown };
+  for (const champ of [o.message, o.error, o.statusText]) {
+    if (typeof champ === "string" && champ.trim()) return champ;
+    if (champ && typeof champ === "object") {
+      const m = (champ as { message?: unknown }).message;
+      if (typeof m === "string" && m.trim()) return m;
+    }
+  }
+
+  try {
+    return JSON.stringify(cause).slice(0, 300);
+  } catch {
+    return "raison non communiquée";
+  }
+}
+
+/**
  * Essayer Zeli depuis l'application, avec les vraies données de l'entreprise.
  *
  * Tout ce que Zeli reçoit vient du serveur, par la même fonction qui répond à
@@ -72,18 +100,31 @@ export function EssaiZeli() {
         ]);
       });
 
-      client.on("error", () => {
+      // La vraie raison, telle que le fournisseur la donne.
+      //
+      // La première version affichait « la connexion a échoué, vérifiez la
+      // clé et le micro » — une phrase qui n'apprend rien et laisse chercher
+      // au hasard. Un message d'erreur qui cache la cause fait perdre plus de
+      // temps qu'il n'en épargne.
+      client.on("error", (erreurVapi: unknown) => {
+        setErreur(`Le fournisseur vocal a refusé : ${raison(erreurVapi)}`);
+        setEtat("repos");
+      });
+
+      // Cet événement porte l'étape exacte où la connexion a lâché.
+      client.on("call-start-failed", (echec: unknown) => {
+        const e = echec as { stage?: string; error?: string };
         setErreur(
-          "La connexion au fournisseur vocal a échoué. Vérifiez la clé publique et votre micro.",
+          `L’appel n’a pas pu démarrer${e.stage ? ` (étape : ${e.stage})` : ""} : ${e.error ?? "raison non communiquée"}`,
         );
         setEtat("repos");
       });
 
       setEtat("connexion");
       await client.start(pret.assistantId, pret.overrides);
-    } catch {
+    } catch (cause) {
       setErreur(
-        "L’essai n’a pas pu démarrer. Autorisez le micro dans votre navigateur, puis réessayez.",
+        `L’essai n’a pas pu démarrer : ${raison(cause)}. Si votre navigateur a demandé l’accès au micro, autorisez-le puis réessayez.`,
       );
       setEtat("repos");
     }

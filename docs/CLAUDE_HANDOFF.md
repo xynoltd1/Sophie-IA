@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.50.1 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.51.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -634,6 +634,28 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Lecon de la 0.51.0 — livrer sans avoir execute
+
+L ecran « Essayer Zeli » est parti sans avoir jamais tourne. Trois
+allers-retours avec la proprietaire ont suivi, sur trois causes differentes,
+dont aucune n etait la bonne.
+
+Ce qui manquait n etait pas un test unitaire de plus : les 713 passaient. Ce
+qui manquait etait **l execution**.
+
+Trois regles :
+
+1. **Une fonctionnalite qui depend du navigateur se fait tourner dans un
+   navigateur avant livraison.** `scripts/banc-vocal/` existe pour cela et a
+   donne la reponse en une minute.
+2. **Un message d erreur ne devine pas la cause, il rapporte celle qu on lui
+   donne.** « Verifiez la cle et le micro » envoyait chercher au hasard.
+3. **Une permission du navigateur se verifie dans l en-tete, pas dans le
+   code.** `Permissions-Policy` est ecrit une fois, loin du code concerne, et
+   personne n y pense en ajoutant une fonctionnalite.
+
+---
 
 ## Lecon de la 0.50.0 — un essai qui n emprunte pas le vrai chemin ne prouve rien
 
