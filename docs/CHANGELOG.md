@@ -3,6 +3,44 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.43.0] — 2026-12-07 — « 1 rendez-vous à valider » menait à une page vide
+
+L'accueil annonçait **1 rendez-vous à valider**. On clique, on arrive sur
+l'agenda, et il répond **aucun rendez-vous à venir**.
+
+### Les deux écrans avaient raison
+
+`dashboard_counts` comptait tous les rendez-vous en attente d'accord, quelle
+que soit leur date. L'agenda n'affichait que ceux dont l'heure était encore
+devant nous.
+
+Un rendez-vous demandé pour une heure déjà passée était donc **compté sans
+être montrable**. Le professionnel voit un travail à faire et ne le trouve
+nulle part.
+
+### La règle
+
+L'accueil répond à « qu'est-ce qui demande mon attention maintenant ? »
+(section 61). Accorder un rendez-vous dont l'heure est passée n'a pas de sens :
+le client n'a pas été reçu. Ce n'est plus un accord à donner, c'est un client à
+rappeler.
+
+Migration **0049** : le compte ne retient que les rendez-vous qui ne sont pas
+terminés — `ends_at > now()`, et non `starts_at`, car un rendez-vous qui
+commence à l'instant est encore à accorder.
+
+### Ils ne disparaissent pas pour autant
+
+Un client oublié est pire qu'un chiffre faux. L'agenda affiche maintenant une
+section **« Dépassés, jamais traités »**, qui dit ce qui s'est passé et ce
+qu'il reste à faire : rappeler le client, puis refuser la demande pour qu'elle
+disparaisse. La section n'apparaît que s'il y en a.
+
+### Vérifié
+
+670 tests · audit statique propre · lint, typecheck et build verts · 49
+migrations appliquées sur une vraie base PostgreSQL, six scénarios exécutés.
+
 ## [0.42.0] — 2026-12-07 — Trois horaires annoncés comme s'ils étaient les seuls
 
 L'outil répondait :

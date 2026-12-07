@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.42.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.43.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -198,7 +198,7 @@ appel **ne passe jamais par Vercel** : notre application n'expose que des outils
 appelés pendant la conversation (ADR-002) — c'est la contrainte la plus structurante du
 projet, et le premier critère de choix du fournisseur de voix.
 
-## Migrations — quarante-huit
+## Migrations — quarante-neuf
 
 ```
 0001_extensions_and_helpers      extensions, set_updated_at, normalize_phone, slugify
@@ -634,6 +634,23 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Lecon de la 0.43.0 — un compteur doit mener a ce qu il compte
+
+L accueil comptait les rendez-vous a valider sans filtre de date. L agenda
+n affichait que les prochains. Les deux requetes etaient correctes, et
+ensemble elles mentaient : un chiffre cliquable menait a une page vide.
+
+**Tout compteur de l accueil doit avoir une destination qui montre exactement
+ce qu il a compte.** Quand les deux requetes vivent a deux endroits — ici une
+fonction SQL et une page — rien ne les tient ensemble, et elles divergent au
+premier changement.
+
+Et le corollaire : restreindre un compteur ne doit jamais faire disparaitre
+des donnees. Ce qui sort du compte va ailleurs, visible, avec ce qu il faut en
+faire ecrit a cote.
+
+---
 
 ## Lecon de la 0.42.0 — un extrait annonce comme un tout devient un mensonge
 

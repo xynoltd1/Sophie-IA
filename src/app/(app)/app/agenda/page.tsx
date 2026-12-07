@@ -29,17 +29,36 @@ export default async function AgendaPage() {
   // Ne lève jamais : un échec se traduit par un agenda marqué « périmé ».
   await ensureCalendarFresh(activeOrganization.organization_id);
 
-  const [rdvRes, agendaRes] = await Promise.all([
+  const maintenant = new Date().toISOString();
+  const CHAMPS =
+    "id, title, starts_at, ends_at, status, city, contact_id, external_sync_error";
+
+  const [rdvRes, depassesRes, agendaRes] = await Promise.all([
     supabase
       .from("appointments")
-      .select(
-        "id, title, starts_at, ends_at, status, city, contact_id, external_sync_error",
-      )
+      .select(CHAMPS)
       .eq("organization_id", activeOrganization.organization_id)
       .in("status", ["PENDING_APPROVAL", "CONFIRMED", "CHANGE_PROPOSED"])
-      .gte("starts_at", new Date().toISOString())
+      .gte("starts_at", maintenant)
       .order("starts_at")
       .limit(50),
+
+    // Les rendez-vous que Zeli a pris et dont l'heure est passée sans que
+    // personne ne les ait traités.
+    //
+    // L'accueil les comptait, l'agenda ne les montrait pas : « 1 rendez-vous
+    // à valider » menait à « aucun rendez-vous à venir ». Les accorder n'a
+    // plus de sens — le client n'a pas été reçu — mais les cacher est pire :
+    // c'est un client perdu en silence.
+    supabase
+      .from("appointments")
+      .select(CHAMPS)
+      .eq("organization_id", activeOrganization.organization_id)
+      .eq("status", "PENDING_APPROVAL")
+      .lt("ends_at", maintenant)
+      .order("starts_at", { ascending: false })
+      .limit(20),
+
     getCalendarState(activeOrganization.organization_id),
   ]);
 
@@ -47,6 +66,8 @@ export default async function AgendaPage() {
     AppointmentRow,
     "id" | "title" | "starts_at" | "ends_at" | "status" | "city" | "contact_id"
   > & { external_sync_error: string | null })[];
+
+  const depasses = (depassesRes.data ?? []) as typeof rendezVous;
 
   const calendrier = agendaRes;
 
@@ -158,6 +179,49 @@ export default async function AgendaPage() {
           </div>
         )}
       </section>
+
+      {depasses.length > 0 ? (
+        <section>
+          <SectionTitle>Dépassés, jamais traités</SectionTitle>
+          {/* Ces rendez-vous ne sont plus accordables : l'heure est passée et
+              le client n'a pas été reçu. Les cacher serait pire que les
+              montrer — ce sont des clients perdus en silence. L'accueil ne
+              les compte plus (migration 0049), mais ils restent ici tant que
+              personne ne les a refusés. */}
+          <p className="mb-3 text-sm leading-relaxed text-ink-soft">
+            Zeli avait pris {depasses.length === 1 ? "ce rendez-vous" : "ces rendez-vous"}{" "}
+            provisoirement. L’heure est passée sans accord de votre part, donc
+            le client n’a pas été reçu. Rappelez-le, puis refusez la demande
+            pour qu’elle disparaisse d’ici.
+          </p>
+          <ul className="flex flex-col gap-2">
+            {depasses.map((rdv) => (
+              <li key={rdv.id}>
+                <Sheet tone="urgent" className="flex flex-col gap-2">
+                  <div className="flex items-start gap-3.5">
+                    <span className="tabular shrink-0 text-lg font-semibold leading-tight">
+                      {formatTime(rdv.starts_at)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium">{rdv.title}</p>
+                      <p className="text-sm text-ink-soft">
+                        {formatDay(rdv.starts_at)}
+                        {rdv.city ? ` · ${rdv.city}` : ""}
+                      </p>
+                    </div>
+                    <Badge ton="urgent">Dépassé</Badge>
+                  </div>
+                  <AppointmentActions
+                    appointmentId={rdv.id}
+                    status={rdv.status}
+                    syncError={Boolean(rdv.external_sync_error)}
+                  />
+                </Sheet>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }
