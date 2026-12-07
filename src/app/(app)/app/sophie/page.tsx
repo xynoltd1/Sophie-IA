@@ -111,6 +111,14 @@ export default async function ZeliPage() {
         <SectionTitle>Réglages</SectionTitle>
         <ul className="flex flex-col gap-2">
           <li>
+            <Link href="/app/sophie/essai" className="block">
+              {/* Avant la ligne, parce qu'on essaie avant d'activer. */}
+              <span className="font-medium">Essayer Zeli</span>
+              <span className="block text-sm text-ink-soft">
+                Parlez-lui depuis ce navigateur, avec vos vraies données.
+              </span>
+            </Link>
+
             <Link href="/app/sophie/ligne" className="block">
               <Sheet
                 interactive

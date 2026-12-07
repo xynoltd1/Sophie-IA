@@ -132,7 +132,11 @@ describe("prompt du fournisseur vocal", () => {
     // Zeli disait « le professionnel vous rappellera » parce que rien dans la
     // base ne portait de nom (migration 0051). Au telephone, « le docteur
     // Dizer vous rappellera » rassure ; l autre sonne comme un serveur vocal.
-    expect(SUITE).toContain("Tu dis {{professionnel}}");
+    expect(SUITE).toContain("Le professionnel s'appelle : {{professionnel}}");
+    // La consigne ne depend pas de la variable seule : dans un essai au
+    // navigateur elle vaut vide, et « Tu dis . » n est plus une consigne.
+    // Meme defaut que pour la langue, corrige en 0.40.0 et refait ici.
+    expect(SUITE).toContain("Si la ligne au-dessus est vide");
     // Et la substitution vaut aussi pour ce que les outils lui repondent.
     expect(SUITE).toContain("Chaque fois qu'un outil te répond");
   });

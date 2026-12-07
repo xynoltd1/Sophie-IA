@@ -126,10 +126,14 @@ export async function POST(request: NextRequest) {
 
 interface EventPayload {
   message?: {
+    /** Essai lancé depuis l'application (migration 0052). */
+    assistant?: { metadata?: { essaiId?: string } };
     call?: {
       id?: string;
       phoneNumber?: { number?: string };
       customer?: { number?: string };
+      metadata?: { essaiId?: string };
+      assistantOverrides?: { metadata?: { essaiId?: string } };
     };
     phoneNumber?: { number?: string };
     customer?: { number?: string };
@@ -149,6 +153,22 @@ function lire(rawBody: string): EventPayload {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * L'identifiant d'une session d'essai, s'il y en a un.
+ *
+ * Il voyage dans les métadonnées de l'appel. Le navigateur peut le changer :
+ * cela ne lui donne rien, puisque seul le serveur sait à quelle organisation
+ * un identifiant correspond, et seulement pendant quelques minutes.
+ */
+function sessionDEssai(payload: ReturnType<typeof lire>): string | null {
+  const brut =
+    payload.message?.assistant?.metadata?.essaiId ??
+    payload.message?.call?.metadata?.essaiId ??
+    payload.message?.call?.assistantOverrides?.metadata?.essaiId;
+
+  return typeof brut === "string" && UUID.test(brut) ? brut : null;
+}
 
 async function demarrer(
   rawBody: string,
@@ -177,6 +197,37 @@ async function demarrer(
       startedAt: occurredAt,
     });
     return;
+  }
+
+  // Essai lancé depuis l'application : l'identifiant vient d'une session
+  // créée par le serveur (migration 0052). Le navigateur ne peut pas en
+  // inventer un : il ne désigne rien par lui-même.
+  const essai = sessionDEssai(payload);
+  if (essai) {
+    const admin = createAdminClient();
+    const { data } = await admin.rpc("organisation_de_l_essai", {
+      p_session: essai,
+    });
+
+    if (typeof data === "string" && data) {
+      await openTestCall({
+        organizationId: data,
+        provider: "VAPI",
+        providerCallId,
+        fromNumber: appelant ?? null,
+        startedAt: occurredAt,
+        sessionVerifiee: true,
+      });
+
+      // On note quel appel correspond à cette session : la fiche d'appel sera
+      // retrouvable depuis l'écran d'essai.
+      await admin
+        .from("voice_test_sessions")
+        .update({ provider_call_id: providerCallId })
+        .eq("id", essai);
+
+      return;
+    }
   }
 
   // Essai depuis le navigateur : aucun numéro appelé. L'organisation vient de

@@ -251,7 +251,28 @@ async function resolveOrganization(
     if (data?.organization_id) return data.organization_id as string;
   }
 
-  // 3. L'organisation inscrite dans l'adresse de notre propre endpoint.
+  // 3. La session d'essai lancée depuis l'application.
+  //
+  // Un essai depuis l'application n'a pas de numéro appelé non plus. Mais
+  // contrairement au recours `?org=`, l'identifiant ne désigne rien par
+  // lui-même : il a été créé par le serveur, après vérification du compte et
+  // du rôle, et il expire au bout de quelques minutes.
+  //
+  // Le navigateur peut le changer ; il n'ira nulle part. C'est la table qui
+  // dit à quelle organisation il correspond (migration 0052).
+  const essai =
+    payload.message?.assistant?.metadata?.essaiId ??
+    payload.message?.call?.metadata?.essaiId ??
+    payload.message?.call?.assistantOverrides?.metadata?.essaiId;
+
+  if (typeof essai === "string" && UUID.test(essai)) {
+    const { data } = await admin.rpc("organisation_de_l_essai", {
+      p_session: essai,
+    });
+    if (typeof data === "string" && data) return data;
+  }
+
+  // 4. L'organisation inscrite dans l'adresse de notre propre endpoint.
   //
   // **Ce recours ne sert qu'aux essais depuis le navigateur**, qui n'ont aucun
   // numéro appelé. En production c'est la source 1 qui répond, toujours.
@@ -316,7 +337,7 @@ async function resolveOrganization(
     }
   }
 
-  // 4. Les métadonnées.
+  // 5. Les métadonnées.
   const depuisMetadonnees =
     payload.message?.assistant?.metadata?.organizationId ??
     payload.message?.call?.metadata?.organizationId ??
@@ -338,12 +359,12 @@ async function resolveOrganization(
 
 interface VapiContext {
   message?: {
-    assistant?: { metadata?: { organizationId?: string } };
+    assistant?: { metadata?: { organizationId?: string; essaiId?: string } };
     phoneNumber?: { number?: string };
     call?: {
       assistantId?: string;
-      metadata?: { organizationId?: string };
-      assistantOverrides?: { metadata?: { organizationId?: string } };
+      metadata?: { organizationId?: string; essaiId?: string };
+      assistantOverrides?: { metadata?: { organizationId?: string; essaiId?: string } };
       phoneNumber?: { number?: string };
       phoneCallProviderDetails?: { to?: string };
       customer?: { number?: string };

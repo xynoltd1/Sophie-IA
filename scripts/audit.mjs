@@ -117,6 +117,10 @@ const FERMEES_EXPRES = new Set([
   // conversation, pour arreter une boucle. Aucun ecran ne l affiche, et un
   // navigateur n a aucune raison de le lire ni de l ecrire.
   "call_tool_counters",
+  // Sessions d essai (0052) : creees et lues par le serveur seul. Le
+  // navigateur ne recoit qu un identifiant opaque ; lui laisser lire la table
+  // reviendrait a lui laisser enumerer les essais des autres entreprises.
+  "voice_test_sessions",
 ]);
 
 // Une table fermee expres n est sure que si personne ne la lit avec une

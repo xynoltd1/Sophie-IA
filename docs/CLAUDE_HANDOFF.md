@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.49.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.50.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -198,7 +198,7 @@ appel **ne passe jamais par Vercel** : notre application n'expose que des outils
 appelés pendant la conversation (ADR-002) — c'est la contrainte la plus structurante du
 projet, et le premier critère de choix du fournisseur de voix.
 
-## Migrations — cinquante et une
+## Migrations — cinquante-deux
 
 ```
 0001_extensions_and_helpers      extensions, set_updated_at, normalize_phone, slugify
@@ -634,6 +634,26 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Lecon de la 0.50.0 — un essai qui n emprunte pas le vrai chemin ne prouve rien
+
+Pendant une journee entiere, chaque correction a ete jugee sur un essai au
+navigateur. Aucune ne pouvait s y voir : les variables y sont vides, parce
+qu elles viennent du numero appele.
+
+Le piege n etait pas l outil d essai, c etait la **confiance** accordee a un
+essai qui empruntait un autre chemin que la production.
+
+Deux regles en sortent :
+
+1. **Un banc d essai partage le code de production, ou il ne sert a rien.**
+   `preparerEssai` appelle `reponseAssistant`, la meme fonction que la route
+   d appel. Pas une copie.
+2. **Quand un essai ne peut pas tout prouver, il doit dire ce qu il ne prouve
+   pas.** L ecran des appels le dit maintenant ; le prompt porte ses valeurs
+   par defaut en clair.
+
+---
 
 ## Lecon de la 0.47.0 — un recours dormant devient la regle le jour d une panne
 

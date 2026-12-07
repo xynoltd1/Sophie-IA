@@ -3,6 +3,64 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.50.0] — 2026-12-07 — Essayer Zeli pour de vrai, depuis l'application
+
+Une journée entière passée à essayer Zeli depuis la console du fournisseur
+vocal, et à conclure à chaque fois que les corrections ne marchaient pas.
+Elles marchaient. **L'essai ne pouvait rien prouver.**
+
+Un essai au navigateur ne passe par aucun numéro. Or c'est le numéro qui porte
+le nom de l'entreprise, celui du professionnel, la date, les services et
+l'agenda. Zeli y répondait donc « l'assistante virtuelle » et « le
+professionnel », faute d'avoir reçu autre chose.
+
+### Zeli → Essayer Zeli
+
+Un bouton, un micro, et Zeli répond **avec les vraies données de
+l'entreprise**. Ce qui s'entend est ce que les clients entendront.
+
+Les consignes envoyées ne sont pas une copie de celles d'un vrai appel : c'est
+`reponseAssistant`, la même fonction, appelée de la même façon. Un essai qui
+emprunterait un autre chemin finirait par en diverger, et l'on retomberait
+exactement dans le piège qu'on vient de quitter.
+
+La transcription s'affiche au fur et à mesure, et l'appel apparaît ensuite
+dans **Appels**, avec son résumé et son enregistrement.
+
+### Zeli s'essaie même quand elle est en pause
+
+C'est précisément le moment où l'on veut l'entendre : avant de la laisser
+décrocher pour de vrais clients (section 45). Exiger qu'elle soit active
+obligerait à l'activer pour l'essayer.
+
+### Ce qui empêche d'écouter une autre entreprise
+
+Un appel web est créé par le navigateur : tout ce qu'il envoie peut être
+modifié par qui regarde la page. Lui laisser annoncer « je suis
+l'organisation X » rendrait les données de n'importe quelle entreprise
+lisibles par n'importe qui.
+
+Le serveur crée donc la session (migration **0052**) après avoir vérifié le
+compte et le rôle. Le navigateur ne reçoit qu'un identifiant opaque, valable
+trente minutes, qui **ne désigne rien par lui-même** : seule la table le relie
+à une organisation, et elle n'est lisible que par le serveur.
+
+C'est ce qui rend le recours `?org=` inutile. Celui-là avait coûté cher :
+oublié sur une autre entreprise, il faisait répondre Zeli avec les services
+d'un plombier au numéro d'un dentiste.
+
+### À configurer
+
+`NEXT_PUBLIC_VOICE_PUBLIC_KEY` sur Vercel. C'est la clé **publique** du
+fournisseur vocal : elle part dans le navigateur, c'est son rôle, et elle ne
+permet que de démarrer un appel — jamais de lire ou de modifier quoi que ce
+soit. Sans elle, l'écran dit ce qui manque au lieu d'échouer en silence.
+
+### Vérifié
+
+713 tests · audit statique propre · lint, typecheck et build verts · 52
+migrations sur une vraie base PostgreSQL, sept scénarios exécutés.
+
 ## [0.49.0] — 2026-12-07 — « Le professionnel vous rappellera »
 
 Question posée : pourquoi Zeli dit-elle « le professionnel » au lieu du nom ?

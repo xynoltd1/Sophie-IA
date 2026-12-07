@@ -118,7 +118,13 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     // variable exigee sans etre utilisee envoie chercher sur Vercel un
     // reglage qui ne change rien. Le fournisseur est choisi par le code
     // (`VapiVoiceProvider`), derriere l abstraction prevue par la section 11.
-    requiredEnv: ["VOICE_API_KEY", "VOICE_WEBHOOK_SECRET"],
+    requiredEnv: [
+      "VOICE_API_KEY",
+      "VOICE_WEBHOOK_SECRET",
+      // Clé publique : elle part dans le navigateur et ne sert qu'à démarrer
+      // un appel d'essai depuis l'application (écran Zeli → Essayer Zeli).
+      "NEXT_PUBLIC_VOICE_PUBLIC_KEY",
+    ],
     notes:
       "Exercé par de vrais appels les 22 et 23 octobre 2026 : Zeli répond en français, " +
       "appelle les huit outils métier, crée contact, demande et rendez-vous provisoire. " +

@@ -123,9 +123,50 @@ interface LigneRuntime {
  * dire pourquoi Zeli ne décroche pas, et les trois raisons n'appellent pas
  * la même réponse au téléphone.
  */
+/**
+ * Le même accueil, retrouvé par l'organisation plutôt que par le numéro.
+ *
+ * Sert à l'essai depuis l'application, qui n'a pas de numéro appelé. On passe
+ * par la ligne de l'entreprise pour emprunter **exactement** le chemin d'un
+ * vrai appel : une seconde fonction qui recomposerait l'accueil autrement
+ * finirait par en diverger, et l'essai cesserait de prouver quoi que ce soit.
+ *
+ * Limite assumée : une entreprise sans numéro rattaché ne peut pas être
+ * essayée. C'est le numéro qui porte l'assistant chez le fournisseur.
+ */
+export async function accueilPourOrganisation(
+  organizationId: string,
+  options: { maintenant?: Date } = {},
+): Promise<(AccueilResolu & { assistantId: string | null }) | null> {
+  const admin = createAdminClient();
+
+  const { data: ligne } = await admin
+    .from("phone_numbers")
+    .select("e164")
+    .eq("organization_id", organizationId)
+    .eq("is_active", true)
+    .order("created_at")
+    .limit(1)
+    .maybeSingle();
+
+  if (!ligne?.e164) return null;
+
+  const resolution = await accueilPourNumero(ligne.e164 as string, {
+    ...options,
+    pourEssai: true,
+  });
+
+  if (!resolution.ok) return null;
+
+  return {
+    ...resolution.accueil,
+    assistantId: resolution.accueil.assistantExternalId,
+  };
+}
+
 export async function accueilPourNumero(
   numeroAppele: string,
-  options: { maintenant?: Date; ouvert?: boolean } = {},
+  options: { maintenant?: Date; ouvert?: boolean; pourEssai?: boolean } = {},
 ): Promise<
   { ok: true; accueil: AccueilResolu } | { ok: false; refus: RefusAccueil }
 > {
@@ -142,7 +183,13 @@ export async function accueilPourNumero(
   if (!ligne.organization_active) {
     return { ok: false, refus: "ORGANISATION_SUPPRIMEE" };
   }
-  if (!ligne.sophie_active || ligne.answer_mode === "OFF") {
+  // Un essai depuis l'application passe même quand Zeli est en pause.
+  //
+  // C'est précisément à ce moment qu'on veut l'entendre : avant de la laisser
+  // répondre à de vrais clients (section 45). Refuser ici obligerait à
+  // l'activer pour l'essayer, donc à la laisser décrocher avant d'avoir
+  // vérifié ce qu'elle dit.
+  if (!options.pourEssai && (!ligne.sophie_active || ligne.answer_mode === "OFF")) {
     return { ok: false, refus: "SOPHIE_INACTIVE" };
   }
 

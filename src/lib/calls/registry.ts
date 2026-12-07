@@ -299,6 +299,19 @@ export async function openTestCall(params: {
   providerCallId: string;
   fromNumber?: string | null;
   startedAt?: Date;
+  /**
+   * L'organisation vient d'une session d'essai créée par le serveur.
+   *
+   * Sans cela, seules les organisations en mode essai sont acceptées, parce
+   * que le seul autre chemin jusqu'ici est le recours `?org=` de l'adresse
+   * des outils — qu'un oubli a déjà dirigé vers une entreprise qui n'avait
+   * rien demandé.
+   *
+   * Une session, elle, a été créée après vérification du compte et du rôle :
+   * l'entreprise est bien celle de la personne connectée, qu'elle soit en
+   * mode essai ou en production. Un vrai client doit pouvoir s'essayer.
+   */
+  sessionVerifiee?: boolean;
 }): Promise<CallRecord | null> {
   const admin = createAdminClient();
 
@@ -329,7 +342,8 @@ export async function openTestCall(params: {
     .is("deleted_at", null)
     .maybeSingle();
 
-  if (!org || !org.is_test_organization) return null;
+  if (!org) return null;
+  if (!params.sessionVerifiee && !org.is_test_organization) return null;
 
   const { data, error } = await admin
     .from("calls")
