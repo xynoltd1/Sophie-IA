@@ -114,6 +114,19 @@ describe("prompt du fournisseur vocal", () => {
     expect(SUITE).toContain("toujours aujourd'hui ou plus tard");
   });
 
+  it("une heure n est jamais refusee sans avoir ete verifiee", () => {
+    // Appel reel du 2026-12-07 : l outil rend trois creneaux et precise, dans
+    // sa reponse, qu il en existe peut-etre d autres et qu il faut le
+    // rappeler avec `preferred_time`. Le modele a ignore cette phrase et
+    // repondu « 9 h n est pas disponible » sans verifier.
+    //
+    // Une consigne placee dans la reponse d un outil n est qu une suggestion.
+    // Une consigne placee dans le prompt est une regle.
+    expect(SUITE).toContain("preferred_time");
+    expect(SUITE).toContain("ne contient jamais toutes les heures libres");
+    expect(SUITE).toContain("sans l'avoir vérifiée");
+  });
+
   it("la premiere phrase n est pas dite deux fois", () => {
     // Le serveur envoie `firstMessage`. Un prompt qui demande aussi de saluer
     // produit « Bonjour… bonjour ». Vu en vrai.
@@ -135,14 +148,28 @@ describe("prompt du fournisseur vocal", () => {
 
   it("les outils nommes dans le prompt existent dans le code", async () => {
     const { SOPHIE_TOOLS } = await import("@/lib/sophie/tools");
-    const connus = new Set(SOPHIE_TOOLS.map((t) => t.definition.name));
+    // Les noms d outils ET leurs parametres : le prompt cite les deux, et un
+    // parametre invente serait aussi faux qu un outil invente.
+    const connus = new Set<string>();
+    for (const outil of SOPHIE_TOOLS) {
+      connus.add(outil.definition.name);
+      const schema = outil.definition.parameters as
+        | { properties?: Record<string, unknown> }
+        | undefined;
+      for (const parametre of Object.keys(schema?.properties ?? {})) {
+        connus.add(parametre);
+      }
+    }
     const cites = [...TEXTE.matchAll(/\b([a-z]+_[a-z_]+)\b/g)]
       .map((m) => m[1])
       .filter((n): n is string => typeof n === "string");
     const outils = cites.filter((n) => !n.startsWith("http"));
     expect(outils.length).toBeGreaterThan(4);
     for (const nom of new Set(outils)) {
-      expect(connus, `le prompt cite ${nom}, absent du code`).toContain(nom);
+      expect(
+        connus,
+        `le prompt cite ${nom}, qui n est ni un outil ni un parametre du code`,
+      ).toContain(nom);
     }
   });
 });

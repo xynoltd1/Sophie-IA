@@ -17,6 +17,7 @@ réelles sont venues de là :
 | « Bonjour… bonjour » | la première phrase était dite deux fois : par `firstMessage` et par le prompt |
 | On demande son adresse au patient d'un dentiste | le lieu du rendez-vous n'était pas une consigne, c'était une supposition |
 | « Je consulte l'agenda » dit deux fois, trois secondes perdues | le modèle ignorait la date du jour et appelait l'agenda sur une date passée |
+| « 9 h n'est pas disponible » sans l'avoir vérifié | la consigne d'utiliser `preferred_time` n'existait que dans la réponse de l'outil, et le modèle l'ignorait |
 
 Un texte qu'on ne peut pas comparer est un texte qu'on ne peut pas corriger.
 
@@ -93,6 +94,12 @@ Pour toute demande de rendez-vous, dans cet ordre :
 5. create_pending_appointment une fois que l'appelant a choisi.
 Tu annonces ensuite que le professionnel confirmera. Tu ne dis jamais qu'un
 rendez-vous est confirmé.
+
+Si le client demande une heure précise qui n'est pas dans la liste que tu as
+reçue, tu rappelles check_availability avec cette heure dans preferred_time.
+La liste ne contient jamais toutes les heures libres : elle en contient
+quelques-unes. Tu ne réponds donc jamais qu'une heure n'est pas disponible
+sans l'avoir vérifiée avec preferred_time.
 Si check_availability ne rend aucun créneau, tu demandes à l'appelant quand il
 serait disponible, puis create_lead avec cette information.
 

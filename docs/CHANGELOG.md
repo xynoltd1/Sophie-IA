@@ -3,6 +3,37 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.41.0] — 2026-12-07 — Une heure refusée sans avoir été vérifiée
+
+Journal d'un appel réel. L'outil rend ses créneaux **et** une consigne :
+
+> « Créneaux disponibles le mardi 8 décembre : 10:30, 14:30, 16:00. […]
+> D'autres heures existent peut-être : si le client en demande une précise,
+> rappelez cet outil avec `preferred_time` au lieu de refuser. »
+
+L'appelante demande ensuite : « Est-ce que 9 h est saturé ? » Zeli répond
+« Oui, 9 h n'est pas disponible » — **sans rappeler l'outil**.
+
+### La leçon
+
+Une consigne placée dans la réponse d'un outil n'est qu'une suggestion au
+milieu d'un résultat. Une consigne placée dans le prompt est une règle.
+
+La règle est donc remontée dans `docs/VAPI_PROMPT.md` : la liste reçue ne
+contient jamais toutes les heures libres, et aucune heure n'est déclarée
+indisponible sans avoir été vérifiée avec `preferred_time`.
+
+### Le test apprend à lire les paramètres
+
+Le contrôle « les outils cités dans le prompt existent dans le code » prenait
+`preferred_time` pour un nom d'outil. Il connaît maintenant les noms d'outils
+**et** leurs paramètres, lus dans les définitions. Un paramètre inventé serait
+aussi faux qu'un outil inventé.
+
+### Vérifié
+
+659 tests · audit statique propre · lint, typecheck et build verts.
+
 ## [0.40.0] — 2026-12-07 — Zeli ne savait pas quel jour nous sommes
 
 Le journal d'un vrai appel, lu ligne par ligne, a donné la réponse exacte.

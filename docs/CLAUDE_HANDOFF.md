@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.40.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.41.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -634,6 +634,22 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Lecon de la 0.41.0 — une consigne dans une reponse d outil est une suggestion
+
+L outil `check_availability` rend ses creneaux et ajoute, dans le meme texte,
+« si le client demande une heure precise, rappelez cet outil avec
+preferred_time au lieu de refuser ». Le modele a lu la liste et ignore la
+phrase : il a refuse 9 h sans verifier.
+
+Ce qui gouverne le comportement du modele vit dans le prompt. La reponse d un
+outil porte des donnees ; elle peut porter un rappel, mais jamais la regle
+elle-meme.
+
+Corollaire pour les futurs outils : si une regle compte, elle est dans
+`docs/VAPI_PROMPT.md`, et `tests/prompt-vapi.test.ts` la verrouille.
+
+---
 
 ## Lecon de la 0.40.0 — ce que le modele ne peut pas savoir, on le lui donne
 
