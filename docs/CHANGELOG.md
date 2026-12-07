@@ -3,6 +3,42 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.42.0] — 2026-12-07 — Trois horaires annoncés comme s'ils étaient les seuls
+
+L'outil répondait :
+
+> « Créneaux disponibles le mardi 8 décembre : 10:30, 14:30, 16:00. »
+
+Trois horaires choisis parmi vingt, annoncés comme une liste complète. La
+cliente demande 9 h, et Zeli répond « 9 h n'est pas disponible ». Elle ne
+mentait pas : elle n'avait jamais vu autre chose que ces trois horaires.
+
+### Ce que le message dit maintenant
+
+> « 14 créneaux libres le mardi 8 décembre. Le premier est 10:30, le dernier
+> 16:00. Rien n'est libre avant 10:30 ce jour-là. Exemples à proposer :
+> 10:30, 14:30, 16:00. […] Cette liste n'est PAS complète : pour toute autre
+> heure demandée par le client, rappelez cet outil avec `preferred_time` au
+> lieu de refuser. »
+
+Quatre informations que le modèle ne pouvait pas deviner : combien il y en a,
+où commence la journée, où elle finit, et que la liste est un extrait.
+
+Le premier créneau compte plus que les autres : c'est la réponse à « le plus
+tôt possible », la question la plus fréquente, et la seule qui permette de
+dire « nous commençons à 10 h 30 » au lieu de « 9 h n'est pas disponible ».
+
+### Ce que le relevé a aussi prouvé
+
+L'échantillon contient **toujours** le premier et le dernier créneau de la
+journée. Si l'outil annonce 10:30 en premier, alors rien n'est libre avant :
+le moteur avait raison. Le défaut n'était pas dans le calcul des
+disponibilités, il était dans la façon de les annoncer.
+
+### Vérifié
+
+663 tests · audit statique propre · lint, typecheck et build verts.
+
 ## [0.41.0] — 2026-12-07 — Une heure refusée sans avoir été vérifiée
 
 Journal d'un appel réel. L'outil rend ses créneaux **et** une consigne :

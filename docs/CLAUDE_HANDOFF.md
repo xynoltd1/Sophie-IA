@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.41.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.42.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -634,6 +634,24 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Lecon de la 0.42.0 — un extrait annonce comme un tout devient un mensonge
+
+L outil rendait trois creneaux sur vingt, sans dire que c etait un extrait.
+Le modele en a conclu que le reste etait occupe, et a refuse une heure libre.
+
+Le calcul etait juste. La phrase etait fausse.
+
+**Toute reponse d outil qui ne contient qu une partie des donnees doit dire
+qu elle est partielle, et donner les bornes du tout.** Un nombre total, une
+premiere valeur, une derniere valeur : trois chiffres qui empechent une
+conclusion erronee.
+
+C est la suite de la lecon de la 0.41.0 : la consigne « rappelez-moi avec
+preferred_time » existait deja dans la reponse, et le modele l a ignoree
+parce que la phrase qui precedait lui donnait deja une certitude.
+
+---
 
 ## Lecon de la 0.41.0 — une consigne dans une reponse d outil est une suggestion
 

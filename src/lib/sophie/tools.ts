@@ -253,16 +253,32 @@ const checkAvailability: ZeliToolType = {
 
     // Trois propositions au plus : une liste de vingt horaires est
     // inutilisable à l'oral.
+    //
+    // Mais annoncer trois horaires sans dire qu'il s'agit d'un choix produit
+    // une erreur grave. Appel réel du 7 décembre 2026 : l'outil répond
+    // « Créneaux disponibles : 10:30, 14:30, 16:00 », la cliente demande
+    // 9 h, et Zeli répond « 9 h n'est pas disponible » — alors qu'elle
+    // n'avait simplement jamais vu les autres créneaux.
+    //
+    // Le message dit donc maintenant trois choses que le modèle ne pouvait
+    // pas deviner : combien il y en a, où commence et où finit la journée,
+    // et que la liste n'est pas complète. Le premier créneau est la réponse
+    // à « le plus tôt possible », la question la plus fréquente.
     const proposes = repartir(creneaux, 3).map((iso) =>
       heureParlee(iso, timezone),
     );
+    const premier = heureParlee(creneaux[0] as string, timezone);
+    const dernier = heureParlee(creneaux[creneaux.length - 1] as string, timezone);
 
     return {
       result:
-        `Créneaux disponibles le ${jourDit} : ${proposes.join(", ")}. ` +
-        "Proposez-en un ou deux au client, pas la liste entière. " +
-        "D'autres heures existent peut-être : si le client en demande une " +
-        "précise, rappelez cet outil avec preferred_time au lieu de refuser.",
+        `${creneaux.length} créneau${creneaux.length > 1 ? "x" : ""} libre${creneaux.length > 1 ? "s" : ""} le ${jourDit}. ` +
+        `Le premier est ${premier}, le dernier ${dernier}. ` +
+        `Rien n'est libre avant ${premier} ce jour-là. ` +
+        `Exemples à proposer : ${proposes.join(", ")}. ` +
+        "Proposez-en un ou deux, jamais la liste entière. " +
+        "Cette liste n'est PAS complète : pour toute autre heure demandée par " +
+        "le client, rappelez cet outil avec preferred_time au lieu de refuser.",
     };
   },
 };
