@@ -3,6 +3,65 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.40.0] — 2026-12-07 — Zeli ne savait pas quel jour nous sommes
+
+Le journal d'un vrai appel, lu ligne par ligne, a donné la réponse exacte.
+
+### Ce que disait le journal
+
+```
+62,30 s  Zeli appelle check_availability
+62,54 s  « je consulte l'agenda »
+64,36 s  Tool execution completed with errors
+         → « Cette date est déjà passée. Nous sommes aujourd'hui le 2026-12-07. »
+65,36 s  Zeli rappelle check_availability
+65,16 s  « je consulte l'agenda »  (deuxième fois)
+74,84 s  réponse obtenue
+```
+
+Trois secondes perdues, et la phrase entendue deux fois. Exactement ce qui
+était rapporté.
+
+### La cause
+
+**Rien ne disait au modèle quel jour nous sommes.** Il connaît le monde
+jusqu'à sa date d'entraînement et rien après. « Jeudi » devenait donc un jeudi
+de son souvenir, et l'agenda était interrogé sur une date passée.
+
+Le serveur avait raison de refuser — une disponibilité ne s'invente pas,
+section 19 — mais le refus arrivait après un aller-retour complet que personne
+n'aurait dû payer.
+
+La date du jour part maintenant avec les autres variables, à chaque appel, dans
+**le fuseau de l'entreprise** : un rendez-vous à Bruxelles ne se calcule pas sur
+l'heure d'un serveur. Le prompt dit au modèle que cette ligne est sa seule
+source, qu'il ne calcule jamais de mémoire, et que les dates envoyées aux outils
+s'écrivent `AAAA-MM-JJ` et ne sont jamais dans le passé.
+
+Le test qui lie le prompt au code a refusé la variable tant que le prompt ne
+s'en servait pas. C'est exactement ce pour quoi il a été écrit.
+
+### Ce que le journal dit d'autre, et qui n'est pas dans ce dépôt
+
+Mesuré sur le même appel, entre la fin de la phrase de l'appelante et le début
+de la réponse :
+
+| Attente | Mesure | Où elle se règle |
+|---|---|---|
+| Décision « elle a fini de parler » | 0,85 s à **2,65 s** | fournisseur vocal |
+| Modèle, jusqu'au premier mot | 0,48 à 0,65 s | déjà au plancher |
+| Voix, jusqu'au premier son | 0,19 s | déjà au plancher |
+| Nos outils | 0,88 à 1,50 s | ce dépôt, versions 0.38 et 0.39 |
+
+La décision de fin de phrase est de loin la plus longue, et elle grandit quand
+l'appelant parle en plusieurs morceaux. Elle se règle dans le plan de
+transcription du fournisseur, pas ici. C'est documenté dans
+`docs/INTEGRATIONS.md`.
+
+### Vérifié
+
+658 tests · audit statique propre · lint, typecheck et build verts.
+
 ## [0.39.0] — 2026-12-07 — L'agenda se synchronise avant qu'on en ait besoin
 
 Chez le fournisseur vocal, la chaîne est désormais au plancher : transcription

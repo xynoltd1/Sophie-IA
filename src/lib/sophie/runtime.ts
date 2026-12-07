@@ -1,5 +1,6 @@
 import "server-only";
 
+import { dateDuJour } from "./aujourdhui";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildAnnouncement } from "./announcement";
 import {
@@ -36,6 +37,13 @@ export type RefusAccueil =
 
 export interface AccueilResolu {
   organizationId: string;
+  /**
+   * La date du jour dans le fuseau de l'entreprise.
+   *
+   * Le modele n a pas d horloge : sans cette ligne, « jeudi » se calculait sur
+   * sa date d entrainement. Voir aujourdhui.ts.
+   */
+  aujourdhui: string;
   phoneNumberId: string | null;
   isTest: boolean;
   /** L'assistant à utiliser chez le fournisseur, quand le numéro en nomme un. */
@@ -203,6 +211,8 @@ export async function accueilPourNumero(
       comportement: ligne.behavior_notes,
       lieu,
       consigneLieu: consigneLieu(lieu, ligne.business_address),
+      // Ce que le modele ne peut pas savoir, on le lui donne (voir aujourdhui.ts).
+      aujourdhui: dateDuJour(ligne.timezone),
       transfertVers: ligne.transfer_number_e164,
     },
   };

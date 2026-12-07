@@ -24,6 +24,7 @@ const BASE = {
   comportement: null,
   consigneLieu: "Le rendez-vous a lieu au cabinet.",
   langue: "fr",
+  aujourdhui: "lundi 7 décembre 2026 (2026-12-07)",
 };
 
 describe("voix de Zeli", () => {
@@ -129,6 +130,7 @@ describe("voix de Zeli", () => {
     const reponse = reponseAssistant("asst_1", {
       ...BASE,
       langue: "fr",
+    aujourdhui: "lundi 7 décembre 2026 (2026-12-07)",
       voiceId: null,
       voiceProvider: "azure",
     });

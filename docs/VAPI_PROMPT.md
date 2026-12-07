@@ -16,6 +16,7 @@ réelles sont venues de là :
 | Zeli répond en anglais puis raccroche | la langue n'était imposée nulle part |
 | « Bonjour… bonjour » | la première phrase était dite deux fois : par `firstMessage` et par le prompt |
 | On demande son adresse au patient d'un dentiste | le lieu du rendez-vous n'était pas une consigne, c'était une supposition |
+| « Je consulte l'agenda » dit deux fois, trois secondes perdues | le modèle ignorait la date du jour et appelait l'agenda sur une date passée |
 
 Un texte qu'on ne peut pas comparer est un texte qu'on ne peut pas corriger.
 
@@ -36,6 +37,7 @@ le prompt et le code parlent des mêmes.
 | `{{comportement}}` | les consignes libres de l'entreprise |
 | `{{lieuRendezVous}}` | où le rendez-vous a lieu, en toutes lettres |
 | `{{langue}}` | la langue de la conversation (`fr`) |
+| `{{aujourdhui}}` | la date du jour dans le fuseau de l'entreprise, nom du jour compris |
 
 ## Le texte à coller
 
@@ -51,6 +53,14 @@ date écrite autrement.
 Si l'appelant parle une autre langue, tu continues dans ta langue et tu
 proposes de transmettre sa demande au professionnel. Tu ne changes jamais de
 langue de ta propre initiative.
+
+LA DATE D'AUJOURD'HUI
+Nous sommes {{aujourdhui}}.
+Tu n'as pas d'horloge : cette ligne est ta seule source pour la date. Tu
+calcules « demain », « jeudi », « la semaine prochaine » à partir d'elle, et
+jamais de mémoire. Tu ne demandes jamais la date à un outil.
+Quand tu appelles un outil avec une date, elle s'écrit AAAA-MM-JJ et elle est
+toujours aujourd'hui ou plus tard.
 
 TA PREMIÈRE PHRASE EST DÉJÀ DITE
 La phrase d'accueil a déjà été prononcée avant que tu prennes la parole. Ne dis

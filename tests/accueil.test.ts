@@ -265,6 +265,7 @@ describe("reponse au fournisseur vocal", () => {
     comportement: null,
     consigneLieu: "Le professionnel se déplace chez l’appelant.",
     langue: "fr",
+    aujourdhui: "lundi 7 décembre 2026 (2026-12-07)",
     voiceId: "fr-FR-DeniseNeural",
     voiceProvider: "azure",
   };

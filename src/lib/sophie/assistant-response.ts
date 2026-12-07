@@ -57,6 +57,16 @@ export interface AccueilPourFournisseur {
    * pour ne pas repondre dans une autre langue que celle de l'entreprise.
    */
   langue: string;
+  /**
+   * La date du jour, dans le fuseau de l'entreprise.
+   *
+   * Sans elle, le modele calculait « jeudi » a partir de sa date
+   * d'entrainement et appelait l'agenda sur une date passee. Le serveur
+   * refusait, le modele recommencait : trois secondes perdues et un « je
+   * consulte l'agenda » entendu deux fois. Vu sur un appel reel le
+   * 2026-12-07.
+   */
+  aujourdhui: string;
 }
 
 export type MotifRefus =
@@ -116,6 +126,7 @@ export function reponseAssistant(
         comportement: accueil.comportement ?? "",
         lieuRendezVous: accueil.consigneLieu,
         langue: accueil.langue,
+        aujourdhui: accueil.aujourdhui,
       },
       firstMessage: accueil.premierMessage,
       ...voixPourFournisseur(accueil),

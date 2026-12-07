@@ -47,6 +47,7 @@ const ENVOYEES = Object.keys(
     comportement: null,
     consigneLieu: "Le professionnel se déplace chez l’appelant.",
     langue: "fr",
+    aujourdhui: "lundi 7 décembre 2026 (2026-12-07)",
     voiceId: null,
     voiceProvider: "azure",
   }).assistantOverrides.variableValues,
@@ -98,6 +99,19 @@ describe("prompt du fournisseur vocal", () => {
     expect(SUITE).toContain("jamais de langue");
     // Et les dates, explicitement.
     expect(SUITE).toContain("Jamais en anglais");
+  });
+
+  it("la date du jour est donnee, et le modele ne calcule pas de memoire", () => {
+    // Appel reel du 2026-12-07 : faute de connaitre la date, le modele a
+    // appele l agenda sur une date passee. Le serveur a refuse — il a eu
+    // raison, une disponibilite ne s invente pas — mais le refus a coute un
+    // aller-retour complet, et l appelante a entendu « je consulte
+    // l agenda » deux fois.
+    expect(SUITE).toContain("Nous sommes {{aujourdhui}}");
+    expect(SUITE).toContain("jamais de mémoire");
+    // Et le format attendu par les outils est dit, pas devine.
+    expect(SUITE).toContain("AAAA-MM-JJ");
+    expect(SUITE).toContain("toujours aujourd'hui ou plus tard");
   });
 
   it("la premiere phrase n est pas dite deux fois", () => {
