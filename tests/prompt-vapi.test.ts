@@ -48,6 +48,7 @@ const ENVOYEES = Object.keys(
     consigneLieu: "Le professionnel se déplace chez l’appelant.",
     langue: "fr",
     aujourdhui: "lundi 7 décembre 2026 (2026-12-07)",
+    professionnel: "le docteur Dizer",
     voiceId: null,
     voiceProvider: "azure",
   }).assistantOverrides.variableValues,
@@ -125,6 +126,15 @@ describe("prompt du fournisseur vocal", () => {
     expect(SUITE).toContain("preferred_time");
     expect(SUITE).toContain("ne contient jamais toutes les heures libres");
     expect(SUITE).toContain("sans l'avoir vérifiée");
+  });
+
+  it("le professionnel est nomme, pas designe", () => {
+    // Zeli disait « le professionnel vous rappellera » parce que rien dans la
+    // base ne portait de nom (migration 0051). Au telephone, « le docteur
+    // Dizer vous rappellera » rassure ; l autre sonne comme un serveur vocal.
+    expect(SUITE).toContain("Tu dis {{professionnel}}");
+    // Et la substitution vaut aussi pour ce que les outils lui repondent.
+    expect(SUITE).toContain("Chaque fois qu'un outil te répond");
   });
 
   it("la premiere phrase n est pas dite deux fois", () => {

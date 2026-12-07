@@ -67,6 +67,14 @@ export interface AccueilPourFournisseur {
    * 2026-12-07.
    */
   aujourdhui: string;
+  /**
+   * Comment Zeli désigne le professionnel à l'oral.
+   *
+   * « Le docteur Dizer vous rappellera » rassure un patient ; « le
+   * professionnel vous rappellera » sonne comme un serveur vocal. Rien dans
+   * la base ne portait ce nom avant la migration 0051.
+   */
+  professionnel: string;
 }
 
 export type MotifRefus =
@@ -127,6 +135,7 @@ export function reponseAssistant(
         lieuRendezVous: accueil.consigneLieu,
         langue: accueil.langue,
         aujourdhui: accueil.aujourdhui,
+        professionnel: accueil.professionnel,
       },
       firstMessage: accueil.premierMessage,
       ...voixPourFournisseur(accueil),

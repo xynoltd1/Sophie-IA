@@ -3,6 +3,48 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.49.0] — 2026-12-07 — « Le professionnel vous rappellera »
+
+Question posée : pourquoi Zeli dit-elle « le professionnel » au lieu du nom ?
+
+Parce que **rien dans la base ne portait ce nom.** La fonction d'accueil
+rendait le nom de l'entreprise, celui de l'assistante, le métier, la voix, la
+langue, le lieu des rendez-vous — jamais celui de la personne. Zeli disait le
+seul mot qu'on lui avait donné.
+
+Au téléphone, la différence est grande. « Le docteur Dizer vous rappellera »
+rassure un patient. « Le professionnel vous rappellera » sonne comme un
+serveur vocal.
+
+### Un champ, pas une déduction
+
+Le compte appartient à une personne, mais ce n'est pas forcément elle qu'on
+nomme au téléphone. Un cabinet dit « le docteur Dizer », un garage dit
+« Marc », une entreprise de nettoyage dit « notre équipe ». Déduire ce mot du
+nom du compte ferait dire à Zeli « Zehra Dizer vous rappellera » à des
+patients.
+
+L'entreprise écrit donc ce qu'elle veut entendre, dans **Réglages →
+Entreprise**. Le champ vide garde l'ancien comportement.
+
+### La substitution vaut aussi pour les outils
+
+Les réponses des outils disent « le professionnel » : ce sont des consignes au
+modèle, pas des phrases à répéter. Le prompt lui demande explicitement de dire
+`{{professionnel}}` chaque fois qu'un outil emploie ce mot.
+
+### Migration 0051
+
+La colonne `professional_label` sur `business_profiles`, et
+`sophie_runtime_for_number` qui la rend. Changer le type de retour impose de
+supprimer la fonction d'abord — ce qui efface ses droits. Ils sont reposés
+dans la même migration : l'oubli avait déjà rendu Zeli muette une fois (0041).
+
+### Vérifié
+
+701 tests · audit statique propre · lint, typecheck et build verts · 51
+migrations sur une vraie base PostgreSQL, sept scénarios exécutés.
+
 ## [0.48.0] — 2026-12-07 — Le nom de l'entreprise ne pouvait pas être corrigé
 
 Le nom ne se fixait qu'à la création du compte, par `create_organization`.

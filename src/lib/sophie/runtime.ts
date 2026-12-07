@@ -44,6 +44,13 @@ export interface AccueilResolu {
    * sa date d entrainement. Voir aujourdhui.ts.
    */
   aujourdhui: string;
+  /**
+   * Comment Zeli désigne le professionnel à l'oral.
+   *
+   * « le docteur Dizer », « Marc », « notre équipe ». Sans cette variable,
+   * elle disait « le professionnel » — le seul mot qu'on lui avait donné.
+   */
+  professionnel: string;
   phoneNumberId: string | null;
   isTest: boolean;
   /** L'assistant à utiliser chez le fournisseur, quand le numéro en nomme un. */
@@ -103,6 +110,8 @@ interface LigneRuntime {
   answer_mode: string;
   transfer_number_e164: string | null;
   profession_label: string | null;
+  /** Comment Zeli designe le professionnel a l oral (migration 0051). */
+  professional_label: string | null;
   service_location: string | null;
   business_address: string | null;
 }
@@ -213,6 +222,9 @@ export async function accueilPourNumero(
       consigneLieu: consigneLieu(lieu, ligne.business_address),
       // Ce que le modele ne peut pas savoir, on le lui donne (voir aujourdhui.ts).
       aujourdhui: dateDuJour(ligne.timezone),
+      // Vide = « le professionnel ». L'entreprise ecrit ce qu'elle veut
+      // entendre ; rien n'est deduit du nom du compte (migration 0051).
+      professionnel: ligne.professional_label?.trim() || "le professionnel",
       transfertVers: ligne.transfer_number_e164,
     },
   };

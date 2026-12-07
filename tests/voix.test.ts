@@ -25,6 +25,7 @@ const BASE = {
   consigneLieu: "Le rendez-vous a lieu au cabinet.",
   langue: "fr",
   aujourdhui: "lundi 7 décembre 2026 (2026-12-07)",
+  professionnel: "le docteur Dizer",
 };
 
 describe("voix de Zeli", () => {
@@ -131,6 +132,7 @@ describe("voix de Zeli", () => {
       ...BASE,
       langue: "fr",
     aujourdhui: "lundi 7 décembre 2026 (2026-12-07)",
+    professionnel: "le docteur Dizer",
       voiceId: null,
       voiceProvider: "azure",
     });

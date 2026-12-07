@@ -13,7 +13,13 @@ import { renommerEntreprise, type NomState } from "./actions";
  * qui tient sa propre valeur, une erreur de validation effacerait la saisie et
  * obligerait à tout retaper. `InputMemoire` existe pour cela.
  */
-export function FormulaireNom({ nom }: { nom: string }) {
+export function FormulaireNom({
+  nom,
+  professionnel,
+}: {
+  nom: string;
+  professionnel: string;
+}) {
   const [state, action, pending] = useActionState<NomState, FormData>(
     renommerEntreprise,
     {},
@@ -38,6 +44,25 @@ export function FormulaireNom({ nom }: { nom: string }) {
           <p className="text-sm text-ink-soft">
             C’est le nom que Zeli prononce en décrochant. Écrivez-le comme vous
             voulez l’entendre : « Cabinet dentaire Dizer », et non « dentiste ».
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label htmlFor="professionnel" className="font-medium">
+            Comment Zeli vous appelle
+          </label>
+          <InputMemoire
+            id="professionnel"
+            name="professionnel"
+            valeurInitiale={professionnel}
+            maxLength={80}
+            placeholder="le docteur Dizer"
+            className="w-full rounded-control border border-line bg-surface px-3 py-2.5 text-base"
+          />
+          <p className="text-sm text-ink-soft">
+            Elle le dit en parlant de vous : « le docteur Dizer vous
+            rappellera ». Laissé vide, elle dira « le professionnel », ce qui
+            sonne comme un serveur vocal.
           </p>
         </div>
 

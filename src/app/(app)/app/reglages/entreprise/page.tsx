@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireOrganization } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
 import { SectionTitle } from "@/components/ui/sheet";
+import { createServerSupabase } from "@/lib/supabase/server";
 import { FormulaireNom } from "./form";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,16 @@ export default async function EntreprisePage() {
     redirect("/app/reglages");
   }
 
+  const supabase = await createServerSupabase();
+  const { data: profil } = await supabase
+    .from("business_profiles")
+    // erreur-ignoree-volontairement : seule l'appellation est lue, et son
+    // absence laisse un champ vide — ce qui se voit — au lieu d'un faux
+    // réglage, qui ne se voit pas.
+    .select("professional_label")
+    .eq("organization_id", org.organization_id)
+    .maybeSingle();
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -31,7 +42,10 @@ export default async function EntreprisePage() {
         <SectionTitle>Entreprise</SectionTitle>
       </div>
 
-      <FormulaireNom nom={org.name ?? ""} />
+      <FormulaireNom
+        nom={org.name ?? ""}
+        professionnel={profil?.professional_label ?? ""}
+      />
     </div>
   );
 }

@@ -70,11 +70,42 @@ export async function renommerEntreprise(
     };
   }
 
+  // Comment Zeli nomme le professionnel à l'oral.
+  //
+  // Vide, elle dit « le professionnel » — ce qu'elle a toujours dit, faute
+  // d'avoir jamais reçu un nom. La fiche entreprise naît pendant
+  // l'inscription : on la met à jour, on ne la crée pas ici.
+  const appellation = String(formData.get("professionnel") ?? "").trim();
+
+  if (appellation.length > 80) {
+    return { error: "Cette appellation est trop longue." };
+  }
+
+  const { error: erreurProfil } = await supabase
+    .from("business_profiles")
+    .update({ professional_label: appellation || null })
+    .eq("organization_id", org.organization_id);
+
+  if (erreurProfil) {
+    return {
+      error: messageErreurBase(
+        erreurProfil,
+        "Le nom a été enregistré, mais pas la façon de vous nommer.",
+        { pourAdmin: await estAdminPlateforme() },
+      ),
+    };
+  }
+
   // Le nom se lit sur toutes les pages de l'application, et Zeli le prononce
   // au prochain appel : il ne doit rester en cache nulle part.
   revalidatePath("/app", "layout");
 
   return {
-    success: `L’entreprise s’appelle maintenant « ${nom} ». Zeli l’annoncera dès le prochain appel.`,
+    success:
+      `L’entreprise s’appelle maintenant « ${nom} ». ` +
+      (appellation
+        ? `Zeli dira « ${appellation} » en parlant de vous.`
+        : "Faute d’appellation, Zeli dira « le professionnel ».") +
+      " Dès le prochain appel.",
   };
 }

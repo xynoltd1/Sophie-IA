@@ -55,6 +55,7 @@ describe("la date du jour", () => {
       consigneLieu: "Le rendez-vous a lieu au cabinet.",
       langue: "fr",
       aujourdhui: dateDuJour("Europe/Brussels", LE_7_DECEMBRE),
+      professionnel: "le docteur Dizer",
       voiceId: null,
       voiceProvider: "azure",
     }).assistantOverrides.variableValues;
