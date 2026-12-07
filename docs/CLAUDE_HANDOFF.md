@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.35.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.36.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -198,7 +198,7 @@ appel **ne passe jamais par Vercel** : notre application n'expose que des outils
 appelés pendant la conversation (ADR-002) — c'est la contrainte la plus structurante du
 projet, et le premier critère de choix du fournisseur de voix.
 
-## Migrations — quarante-six
+## Migrations — quarante-sept
 
 ```
 0001_extensions_and_helpers      extensions, set_updated_at, normalize_phone, slugify
@@ -634,6 +634,25 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Lecon de la 0.36.0 — un avertissement n est pas un defaut
+
+Le conseiller Supabase signale toute fonction `security definer` appelable par
+un compte connecte. Trente-trois le sont, et doivent l etre : c est ainsi que
+le navigateur lit les donnees de son entreprise.
+
+Le chiffre n ira donc pas a zero, et le poursuivre casserait l application. Ce
+qui compte n est pas le compteur mais la propriete : **aucune fonction
+`security definer` ne doit etre appelable sans que quelque chose verifie
+l appelant.** Trente et une portent un controle d appartenance, deux sont
+protegees par le jeton du lien de rendez-vous, huit etaient des declencheurs
+qui n avaient besoin d aucun droit.
+
+`scripts/base-locale/05_definer_connectes.sql` tient ce classement a jour sur
+une vraie base. Une fonction qui apparaitrait un jour en « appelable / AUCUNE
+GARDE » serait une fuite entre entreprises.
+
+---
 
 ## Leçon de la 0.35.0 — un droit se retire DEUX fois
 

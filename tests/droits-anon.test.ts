@@ -89,3 +89,61 @@ describe("droits d execution des fonctions", () => {
     expect(audit).toContain("lit « ${table} » avec une session utilisateur");
   });
 });
+
+/**
+ * Les fonctions de declencheur n ont besoin d aucun droit d execution.
+ *
+ * Apres la 0046, le conseiller Supabase est passe de 89 a 45 avertissements.
+ * Le releve a classe les restants : 31 fonctions appelables avec leur propre
+ * controle d appartenance, 2 protegees par le jeton du lien de rendez-vous, et
+ * 8 fonctions de declencheur.
+ *
+ * Les 33 premieres sont l application elle-meme : les fermer la casserait.
+ * C est un etat voulu, pas un reste a traiter. Les 8 dernieres, non :
+ * PostgreSQL controle le droit TRIGGER sur la table, pas EXECUTE sur la
+ * fonction.
+ */
+const SQL_0047 = readFileSync(
+  "supabase/migrations/20261207100000_0047_declencheurs_sans_droits.sql",
+  "utf8",
+);
+const RELEVE = readFileSync("scripts/base-locale/05_definer_connectes.sql", "utf8");
+
+describe("droits des fonctions de declencheur", () => {
+  it("les huit declencheurs perdent leurs droits", () => {
+    for (const nom of [
+      "business_profiles_normalize_phone",
+      "contacts_normalize_phone",
+      "guard_test_organization_flag",
+      "handle_new_user",
+      "prevent_last_owner_removal",
+      "quote_lines_figees",
+      "quote_lines_touch",
+      "sophie_normalize_transfer",
+    ]) {
+      expect(SQL_0047).toContain(`'${nom}'`);
+    }
+  });
+
+  it("un garde-fou verifie que ce sont bien des declencheurs", () => {
+    // Si l une cessait d etre un declencheur, lui retirer ses droits
+    // casserait son appelant en silence.
+    expect(SQL_0047).toContain("p.prorettype = 'trigger'::regtype::oid");
+  });
+
+  it("l hypothese est prouvee, pas supposee", () => {
+    // Une insertion sous le role `authenticated`, sans aucun droit sur la
+    // fonction, et le declencheur tourne quand meme.
+    expect(RELEVE).toContain("set role authenticated;");
+    expect(RELEVE).toContain("le declencheur a tourne");
+    // Et l appel direct, lui, est refuse.
+    expect(RELEVE).toContain("FAILLE : authenticated a pu appeler la fonction directement");
+  });
+
+  it("le releve distingue ce qui a une garde de ce qui n en a pas", () => {
+    // Une fonction `appelable` sans garde serait une fuite entre entreprises :
+    // RLS ne s applique pas a l interieur d une fonction `security definer`.
+    expect(RELEVE).toContain("AUCUNE GARDE");
+    expect(RELEVE).toContain("is_org_member|has_org_role|is_platform_admin");
+  });
+});

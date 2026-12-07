@@ -3,6 +3,56 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.36.0] — 2026-12-07 — Les 45 restants, classés un par un
+
+La migration 0046 a fait descendre le conseiller Supabase de **89 à 45**
+avertissements, et les deux seules lignes « Public » restantes sont les deux
+gardées exprès pour le lien de rendez-vous. La faille est fermée.
+
+Les 45 restants disent autre chose : « un utilisateur **connecté** peut appeler
+cette fonction ». Ce n'est pas la même chose qu'un inconnu, et ce n'est pas
+automatiquement un défaut. Encore fallait-il le vérifier plutôt que l'affirmer.
+
+### Le relevé
+
+`scripts/base-locale/05_definer_connectes.sql` interroge `pg_proc` sur une
+vraie base et classe chaque fonction restante :
+
+| Genre | Nombre | Verdict |
+|---|---|---|
+| Appelable, avec son propre contrôle d'appartenance | 31 | voulu — c'est l'application |
+| Appelable, protégée par le jeton du lien de rendez-vous | 2 | voulu |
+| Fonction de déclencheur | 8 | **droit inutile, retiré** |
+
+Les 33 premières sont ce que le navigateur appelle pour lire les données de
+l'entreprise connectée. Chacune vérifie elle-même qui appelle, ce qui est
+indispensable : RLS ne s'applique pas à l'intérieur d'une fonction
+`security definer`. Les fermer casserait l'application. C'est un état voulu,
+pas un reste à traiter.
+
+### Migration 0047
+
+PostgreSQL ne vérifie pas le droit EXECUTE quand un déclencheur se déclenche :
+le droit contrôlé est TRIGGER sur la table. Accorder EXECUTE à ces huit
+fonctions n'apportait donc rien, et le leur laisser permettait à un compte
+connecté de les appeler directement.
+
+Un garde-fou dans la migration vérifie que chacune est bien un déclencheur
+avant de lui retirer ses droits : si l'une cessait un jour de l'être, le
+retrait casserait son appelant en silence.
+
+### L'hypothèse est prouvée, pas supposée
+
+Le relevé crée une table d'essai, y attache un déclencheur, retire tous les
+droits sur la fonction, puis insère une ligne **sous le rôle
+`authenticated`** : le déclencheur tourne. Et l'appel direct de la même
+fonction, par le même rôle, est refusé.
+
+### Vérifié
+
+643 tests · audit statique propre · lint, typecheck et build verts · 47
+migrations appliquées sur une vraie base PostgreSQL, six scénarios exécutés.
+
 ## [0.35.0] — 2026-12-04 — Trente-quatre fonctions ouvertes à un inconnu
 
 Le conseiller de sécurité Supabase a rendu **89 avertissements**, et non les

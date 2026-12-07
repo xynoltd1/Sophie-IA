@@ -313,3 +313,20 @@ deux requetes sur `pg_proc` rendent zero ligne — aucune fonction
 `security definer` ouverte a `anon`, aucune sans chemin de recherche fixe.
 
 ---
+
+## Ce qui reste au conseiller Supabase, et pourquoi (2026-12-07)
+
+Apres les migrations 0046 et 0047, le conseiller signale encore une trentaine
+de fonctions `security definer` appelables par un compte connecte. C est
+normal et voulu.
+
+| Genre | Nombre | Verdict |
+|---|---|---|
+| Appelable avec controle d appartenance interne | 31 | l application elle-meme |
+| Appelable, protegee par le jeton du lien de rendez-vous | 2 | voulu |
+| Declencheur | 0 | droits retires par la 0047 |
+
+Le compteur n ira pas a zero. La propriete a tenir n est pas « zero
+avertissement » mais « aucune fonction `security definer` appelable sans
+qu un controle verifie l appelant ». `scripts/base-locale/05_definer_connectes.sql`
+le verifie sur une vraie base a chaque execution.
