@@ -15,6 +15,12 @@ export const metadata = { title: "Réglages — Zelicall" };
  */
 const ENTREES = [
   {
+    href: "/app/reglages/entreprise",
+    titre: "Entreprise",
+    detail: "Le nom que Zeli prononce en décrochant.",
+    permission: "organization:update" as const,
+  },
+  {
     href: "/app/reglages/services",
     titre: "Services",
     detail: "Ce que vous proposez, la durée et le caractère urgent.",

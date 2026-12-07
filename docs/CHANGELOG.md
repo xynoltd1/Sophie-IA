@@ -3,6 +3,35 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.48.0] — 2026-12-07 — Le nom de l'entreprise ne pouvait pas être corrigé
+
+Le nom ne se fixait qu'à la création du compte, par `create_organization`.
+Aucun écran ne permettait de le changer ensuite.
+
+Ce n'est pas un détail d'affichage : **c'est la première chose que Zeli
+prononce en décrochant.** Une faute de frappe à l'inscription s'entendait à
+chaque appel, et un compte nommé « dentiste » faisait répondre Zeli par
+« dentiste, bonjour » au lieu du nom du cabinet.
+
+### L'écran
+
+**Réglages → Entreprise.** Un champ, une explication de ce que le nom devient
+à l'oral, et trois précautions prises ailleurs dans ce projet et reprises ici :
+
+- le rôle est vérifié **à l'affichage et à l'envoi**, pas seulement à l'envoi ;
+- l'écriture est vérifiée par un `.select()` — une mise à jour sur zéro ligne
+  réussit sans rien faire, et l'écran annoncerait un enregistrement qui n'a pas
+  eu lieu ;
+- le champ garde ce qui a été tapé après une erreur, parce que React 19 remet
+  un formulaire à zéro après une action serveur.
+
+Le cache de toute l'application est invalidé : le nom se lit sur chaque page,
+et Zeli le prononce dès l'appel suivant.
+
+### Vérifié
+
+700 tests · audit statique propre · lint, typecheck et build verts.
+
 ## [0.47.0] — 2026-12-07 — Un bout d'URL envoyait les appels chez une autre entreprise
 
 > « J'ai mal à une dent. »
