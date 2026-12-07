@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.36.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.37.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -198,7 +198,7 @@ appel **ne passe jamais par Vercel** : notre application n'expose que des outils
 appelés pendant la conversation (ADR-002) — c'est la contrainte la plus structurante du
 projet, et le premier critère de choix du fournisseur de voix.
 
-## Migrations — quarante-sept
+## Migrations — quarante-huit
 
 ```
 0001_extensions_and_helpers      extensions, set_updated_at, normalize_phone, slugify
@@ -634,6 +634,26 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Lecon de la 0.37.0 — une consigne qui depend d une variable vide n est plus une consigne
+
+Les variables du prompt ne sont remplies qu au moment ou un vrai appel arrive
+sur un numero. Partout ailleurs — essai depuis la console du fournisseur,
+assistant ouvert a la main — elles valent vide.
+
+« Tu reponds uniquement en {{langue}} » devenait « tu reponds uniquement en ».
+Le modele n avait plus de consigne de langue et disait les dates en anglais.
+Le champ « First Message » contenait `{{premierMessage}}` et restait muet.
+
+La regle : **chaque consigne porte sa valeur par defaut en clair, et la
+variable ne fait que la remplacer.** Jamais l inverse.
+
+Et une deuxieme, sur le mode essai : une regle de protection ecrite pour une
+vraie entreprise doit etre relue pour l entreprise qui n a que des essais.
+« Les essais ne comptent pas » laissait un accueil vide a quelqu un dont le
+travail du jour etait justement de tester.
+
+---
 
 ## Lecon de la 0.36.0 — un avertissement n est pas un defaut
 

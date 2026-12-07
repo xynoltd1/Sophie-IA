@@ -60,6 +60,28 @@ describe("activite de Zeli", () => {
     expect(bloc.slice(0, bloc.indexOf("\n}\n"))).not.toContain('from("leads")');
   });
 
+  it("une organisation en mode essai compte ses propres essais", () => {
+    // La regle « les essais ne polluent pas les chiffres » protege une VRAIE
+    // entreprise. Une entreprise en mode essai n a que des essais : appliquee
+    // telle quelle, la regle lui laissait un accueil vide quoi qu elle fasse.
+    const SQL_0048 = readFileSync(
+      "supabase/migrations/20261207140000_0048_mode_essai_visible.sql",
+      "utf8",
+    );
+    expect(SQL_0048).toContain("is_test_organization");
+    expect(SQL_0048).toContain("mode_essai or c.is_test = false");
+    // Les deux fonctions de l accueil, pas une seule.
+    expect(SQL_0048).toContain("function public.dashboard_counts");
+    expect(SQL_0048).toContain("function public.activite_zeli");
+    // `create or replace` : un `drop` effacerait les droits des 0041 et 0046.
+    expect(SQL_0048).not.toMatch(/drop function/);
+  });
+
+  it("l ecran des appels previent que l essai au navigateur n y figure pas", () => {
+    const page = readFileSync("src/app/(app)/app/appels/page.tsx", "utf8");
+    expect(page).toContain("sans numéro appelé");
+  });
+
   it("un releve illisible ne s affiche pas comme trois zeros", () => {
     // Zero est une information : une semaine sans un seul appel. L echec de
     // lecture en est une autre, et les confondre ment au professionnel.

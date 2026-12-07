@@ -3,6 +3,70 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.37.0] — 2026-12-07 — Les essais au navigateur, et un accueil vide
+
+Deux défauts constatés pendant un essai, et une même cause derrière le premier :
+**une consigne qui dépend d'une variable vide n'est plus une consigne.**
+
+### 1. Zeli disait les dates et les heures en anglais
+
+Les variables du prompt ne sont remplies que lorsqu'un vrai appel arrive sur un
+numéro : c'est à ce moment que le fournisseur demande l'assistant au serveur.
+Dans un essai lancé depuis la console du fournisseur, personne ne les remplit.
+
+La consigne « tu réponds uniquement en {{langue}} » devenait donc « tu réponds
+uniquement en », c'est-à-dire rien. Le modèle partait en anglais pour les dates
+et les heures.
+
+Le prompt porte maintenant sa valeur par défaut **en clair** — le français — et
+la variable ne fait que la remplacer. Une ligne ajoutée interdit explicitement
+l'anglais pour les dates, les jours et les nombres, même quand un outil rend
+une date écrite autrement.
+
+### 2. Le champ « First Message » restait muet
+
+Même cause. Ce champ contenait `{{premierMessage}}`, vide hors appel réel :
+Zeli n'avait donc rien à dire au navigateur, et seul le micro fonctionnait.
+
+Le serveur envoie de toute façon sa propre phrase d'accueil à chaque appel
+réel, et elle l'emporte sur ce champ. Il doit donc contenir une phrase écrite
+en clair. `docs/VAPI_PROMPT.md` le dit maintenant, et un test le vérifie.
+
+### 3. Une entreprise en mode essai avait un accueil vide
+
+La section 45 demande que les appels d'essai ne polluent ni les vrais prospects
+ni les statistiques. `dashboard_counts` et `activite_zeli` les excluaient donc.
+
+Mais une entreprise **en mode essai** n'a que des appels d'essai. Son accueil
+restait vide quoi qu'elle fasse : tester toute la journée et ne jamais rien
+voir.
+
+La règle n'était pas fausse, elle était incomplète. Elle protège les chiffres
+d'une **vraie** entreprise. Une entreprise en mode essai n'a pas de vrais
+chiffres à protéger : ses essais sont son activité.
+
+Migration **0048** : une organisation en mode essai compte ses essais, une
+organisation réelle ne les compte jamais. Le jour où elle quitte le mode essai,
+ses chiffres redeviennent ceux des vrais clients, sans rien effacer.
+
+Prouvé sur une vraie base, dans les deux sens : réelle → 1 / 2 / 1, mode essai
+→ 2 / 3 / 2.
+
+Les deux fonctions sont remplacées par `create or replace` et non recréées : un
+`drop` effacerait les droits d'exécution posés par les migrations 0041 et 0046,
+et la fonction deviendrait inappelable sans que rien ne le signale.
+
+### 4. L'écran des appels le dit, au lieu de laisser chercher
+
+Un essai lancé depuis la console du fournisseur ne passe par aucun numéro. Rien
+ne le rattache à une entreprise, donc aucun appel n'est enregistré. L'écran
+vide le dit maintenant en une phrase.
+
+### Vérifié
+
+645 tests · audit statique propre · lint, typecheck et build verts · 48
+migrations sur une vraie base PostgreSQL, six scénarios exécutés.
+
 ## [0.36.0] — 2026-12-07 — Les 45 restants, classés un par un
 
 La migration 0046 a fait descendre le conseiller Supabase de **89 à 45**

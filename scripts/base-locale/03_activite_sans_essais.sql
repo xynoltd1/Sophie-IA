@@ -40,4 +40,25 @@ insert into public.leads (organization_id, contact_id, title, status)
   values ('aaaaaaaa-9999-9999-9999-999999999999', 'cccccccc-9999-9999-9999-999999999999', 'Devis demande au comptoir', 'NEW');
 select prospects from public.activite_zeli('aaaaaaaa-9999-9999-9999-999999999999');
 
+-- Le declencheur `organizations_guard_test_flag` reserve ce changement a
+-- l administration de la plateforme, et c est bien ainsi. Le scenario le
+-- suspend le temps de verifier les deux cas, puis le remet. Tout est dans une
+-- transaction annulee a la fin.
+alter table public.organizations disable trigger organizations_guard_test_flag;
+
+\echo '--- une organisation REELLE ne compte jamais les essais'
+update public.organizations set is_test_organization = false,
+  test_mode_enabled_by = null, test_mode_enabled_at = null
+  where id = 'aaaaaaaa-9999-9999-9999-999999999999';
+select * from public.activite_zeli('aaaaaaaa-9999-9999-9999-999999999999');
+
+\echo '--- en mode essai, elle compte les siens : sinon son accueil reste vide'
+update public.organizations set is_test_organization = true,
+  test_mode_enabled_by = '99999999-9999-9999-9999-999999999999',
+  test_mode_enabled_at = now()
+  where id = 'aaaaaaaa-9999-9999-9999-999999999999';
+select * from public.activite_zeli('aaaaaaaa-9999-9999-9999-999999999999');
+
+alter table public.organizations enable trigger organizations_guard_test_flag;
+
 rollback;

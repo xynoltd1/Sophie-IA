@@ -84,11 +84,20 @@ describe("prompt du fournisseur vocal", () => {
     // Si un jour quelqu un remet la salutation dans le prompt, le double
     // bonjour revient. Le fichier dit ou elle vit.
     expect(PROMPT).toContain("First Message");
+    // Le champ doit porter une phrase ecrite, pas la variable : sinon l essai
+    // au navigateur reste muet.
+    expect(PROMPT).toContain("doit contenir une phrase écrite en clair");
   });
 
   it("la langue est imposee, et le changement de langue interdit", () => {
-    expect(SUITE).toContain("uniquement en {{langue}}");
+    // La consigne ne doit PAS dependre de la variable seule : dans un essai au
+    // navigateur elle vaut vide, et « reponds en » n est plus une consigne.
+    // Le modele s est alors mis a dire les dates en anglais.
+    expect(SUITE).toContain("en français, et en français uniquement");
+    expect(SUITE).toContain("{{langue}}");
     expect(SUITE).toContain("jamais de langue");
+    // Et les dates, explicitement.
+    expect(SUITE).toContain("Jamais en anglais");
   });
 
   it("la premiere phrase n est pas dite deux fois", () => {

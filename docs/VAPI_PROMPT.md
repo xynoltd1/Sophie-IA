@@ -27,7 +27,7 @@ le prompt et le code parlent des mêmes.
 
 | Variable | Ce qu'elle contient |
 |---|---|
-| `{{premierMessage}}` | la phrase d'accueil complète, mention d'IA incluse. **Elle va dans le champ « First Message » de l'assistant, pas dans le prompt ci-dessous** : la redire dans le prompt produit un double bonjour |
+| `{{premierMessage}}` | la phrase d'accueil complète, mention d'IA incluse. Le serveur l'envoie en `firstMessage` à chaque appel réel ; **le champ « First Message » de l'assistant doit contenir une phrase écrite en clair**, pas cette variable, sinon l'essai au navigateur reste muet (voir plus bas) |
 | `{{entreprise}}` | le nom de l'entreprise |
 | `{{assistante}}` | le nom prononcé de l'assistante |
 | `{{metier}}` | le métier de l'entreprise |
@@ -43,9 +43,14 @@ le prompt et le code parlent des mêmes.
 Tu es {{assistante}}, l'assistante téléphonique de {{entreprise}}, {{metier}}.
 
 LANGUE
-Tu parles et réponds uniquement en {{langue}}. Si l'appelant parle une autre
-langue, tu continues en {{langue}} et tu proposes de transmettre sa demande au
-professionnel. Tu ne changes jamais de langue de ta propre initiative.
+Tu parles et réponds en français, et en français uniquement, sauf si la ligne
+qui suit indique une autre langue : {{langue}}
+Tu dis les dates, les jours de la semaine, les heures et les nombres en toutes
+lettres dans cette langue. Jamais en anglais, même quand un outil te rend une
+date écrite autrement.
+Si l'appelant parle une autre langue, tu continues dans ta langue et tu
+proposes de transmettre sa demande au professionnel. Tu ne changes jamais de
+langue de ta propre initiative.
 
 TA PREMIÈRE PHRASE EST DÉJÀ DITE
 La phrase d'accueil a déjà été prononcée avant que tu prennes la parole. Ne dis
@@ -97,6 +102,25 @@ CONSIGNES DE L'ENTREPRISE
 
 {{annonce}}
 ```
+
+## Pourquoi aucune consigne ne doit dépendre d'une variable seule
+
+Les variables ne sont remplies que lorsqu'un **vrai appel** arrive sur un
+numéro : c'est à ce moment que le fournisseur demande l'assistant au serveur.
+
+Dans un essai depuis le navigateur, personne ne les remplit. Elles valent
+vide. Une consigne écrite « réponds en {{langue}} » devient donc « réponds
+en », c'est-à-dire aucune consigne — et le modèle se met à dire les dates et
+les heures en anglais. Constaté le 7 décembre 2026.
+
+D'où deux règles :
+
+1. Chaque consigne porte sa **valeur par défaut en clair**, et la variable ne
+   fait que la remplacer.
+2. Le champ **First Message** de l'assistant contient une phrase écrite, pas
+   `{{premierMessage}}`. Le serveur envoie de toute façon sa propre phrase à
+   chaque appel réel, et elle l'emporte. Sans phrase écrite, l'essai au
+   navigateur n'a rien à dire et reste muet.
 
 ## Comment le mettre à jour
 

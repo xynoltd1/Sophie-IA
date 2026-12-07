@@ -178,7 +178,11 @@ export default async function AppelsPage({
               ? "Essayez un autre nom ou un autre numéro."
               : corbeille
                 ? "Les appels supprimés restent ici 30 jours avant d’être effacés définitivement."
-                : "Chaque appel reçu par Zeli apparaîtra ici, avec son enregistrement, son résumé et sa transcription."
+                : // Un essai lancé depuis la console du fournisseur vocal ne
+                  // passe par aucun numéro. Rien ne dit alors de quelle
+                  // entreprise il s'agit, donc aucun appel n'est enregistré
+                  // ici. Le dire évite de chercher un appel qui n'existe pas.
+                  "Chaque appel reçu par Zeli apparaîtra ici, avec son enregistrement, son résumé et sa transcription. Un essai lancé depuis la console du fournisseur vocal, lui, n’apparaît pas : sans numéro appelé, rien ne le rattache à votre entreprise."
           }
           action={
             terme || filtre !== "TOUS" || periode !== "TOUT" ? (
