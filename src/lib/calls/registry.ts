@@ -313,14 +313,23 @@ export async function openTestCall(params: {
 
   // L'organisation est vérifiée avant usage : même venue de notre propre
   // configuration, une valeur n'entre pas en base sans contrôle.
+  //
+  // Et elle doit être **en mode essai**. Cette fonction n'est atteinte que par
+  // le recours `?org=` de l'adresse des outils, qui ne sert qu'aux essais au
+  // navigateur. Le 7 décembre 2026, ce paramètre pointait encore vers une
+  // autre entreprise que celle appelée : les outils partagés répondaient donc
+  // avec les données d'un compte qui n'avait rien demandé.
+  //
+  // Un compte réel ne doit jamais être atteignable par un bout d'URL. Au
+  // pire, un paramètre oublié ouvre un appel dans un bac à sable.
   const { data: org } = await admin
     .from("organizations")
-    .select("id")
+    .select("id, is_test_organization")
     .eq("id", params.organizationId)
     .is("deleted_at", null)
     .maybeSingle();
 
-  if (!org) return null;
+  if (!org || !org.is_test_organization) return null;
 
   const { data, error } = await admin
     .from("calls")

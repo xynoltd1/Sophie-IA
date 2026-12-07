@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.46.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.47.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -634,6 +634,25 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Lecon de la 0.47.0 — un recours dormant devient la regle le jour d une panne
+
+Le parametre `?org=` etait un confort pour essayer sans telephone. Il n a
+jamais servi en production : le numero appele repondait toujours avant lui.
+
+Jusqu au jour ou l enregistrement des appels a cesse de fonctionner. Les deux
+premieres sources ont echoue, et le troisieme recours — vieux de plusieurs
+semaines, oublie dans l adresse de huit outils partages — a pris la main. Il
+designait une autre entreprise.
+
+**Un chemin de secours doit etre aussi strict que le chemin principal, parce
+qu un jour il sera le chemin principal.** Et il doit crier quand il sert : un
+recours qui fonctionne en silence ne se decouvre qu apres les degats.
+
+Ici, la limite est que `?org=` ne peut designer qu une organisation d essai.
+Le pire cas devient un bac a sable, pas les donnees d un client.
+
+---
 
 ## Lecon de la 0.46.0 — ce qui coute de l argent s arrete cote serveur
 

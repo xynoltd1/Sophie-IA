@@ -3,6 +3,62 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.47.0] — 2026-12-07 — Un bout d'URL envoyait les appels chez une autre entreprise
+
+> « J'ai mal à une dent. »
+>
+> « Je note que vous avez mal à une dent, mais notre service ne concerne pas
+> les soins dentaires. »
+
+Zeli n'a pas menti. Elle a dit ce que la base lui donnait — et on lui donnait
+la mauvaise entreprise.
+
+### Ce que le relevé a montré
+
+`get_business_information` a répondu : « Fuite d'eau ; Débouchage ;
+Remplacement de sanitaire ». Des services de plombier, sur le numéro d'un
+dentiste.
+
+Les huit outils sont partagés par toutes les entreprises (ADR-021). Leur
+adresse portait encore `?org=39c8ed9d-…`, laissé là pendant un essai au
+navigateur des semaines plus tôt. Le numéro appelé, lui, pointait bien vers le
+dentiste.
+
+Tant que l'appel était enregistré, le numéro suffisait et le paramètre ne
+servait jamais. Le jour où l'enregistrement a cessé de fonctionner, le recours
+est devenu la source principale — et il désignait un autre compte.
+
+### Pourquoi c'est grave au-delà de ce cas
+
+Avec des outils partagés, un paramètre oublié dans leur adresse envoie les
+appels de **toutes** les entreprises vers un seul compte. C'est la fuite entre
+entreprises que ce projet s'interdit depuis la première ligne, obtenue par un
+bout d'URL.
+
+### La règle
+
+Ce recours ne peut désormais désigner qu'une organisation **en mode essai**.
+Un compte réel n'est jamais atteignable ainsi : il est ignoré, et le refus est
+consigné. Au pire, un paramètre oublié mène à un bac à sable.
+
+Même garde dans `openTestCall` : un appel d'essai ne s'ouvre que dans une
+organisation d'essai.
+
+Et surtout, l'usage de ce recours **n'est plus silencieux**. Chaque fois qu'il
+sert, une erreur fournisseur est enregistrée et l'écran de santé l'affiche,
+avec la phrase qui dit quoi faire. Le paramètre est resté des semaines sans
+que rien ne le signale.
+
+### Ce qui reste à comprendre
+
+Un seul appel enregistré depuis ce matin, à 9h59. Ceux de 10h29, 10h31, 11h52
+et 15h49 n'ont laissé aucune trace. C'est cette panne qui a transformé un
+paramètre dormant en source principale. La cause n'est pas encore identifiée.
+
+### Vérifié
+
+694 tests · audit statique propre · lint, typecheck et build verts.
+
 ## [0.46.0] — 2026-12-07 — Sept fois « je consulte l'agenda »
 
 Appel réel de 11h52, relevé seconde par seconde.

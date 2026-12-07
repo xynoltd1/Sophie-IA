@@ -274,12 +274,46 @@ async function resolveOrganization(
   if (depuisUrl && UUID.test(depuisUrl)) {
     const { data } = await admin
       .from("organizations")
-      .select("id")
+      .select("id, is_test_organization")
       .eq("id", depuisUrl)
       .is("deleted_at", null)
       .maybeSingle();
 
-    if (data) return data.id as string;
+    // **Uniquement vers une organisation en mode essai.**
+    //
+    // Le 7 décembre 2026, les huit outils partagés portaient encore
+    // `?org=<une autre entreprise>`, laissé là pendant un essai au
+    // navigateur. Chaque appel reçu sur le numéro du dentiste répondait donc
+    // avec les services d'un plombier : « nous ne faisons pas de soins
+    // dentaires ». Personne n'a vu le paramètre pendant des heures.
+    //
+    // Les outils sont partagés par toutes les entreprises (ADR-021). Un
+    // paramètre oublié dans leur adresse envoie donc les appels de TOUT LE
+    // MONDE vers un seul compte. C'est la fuite entre entreprises que ce
+    // projet s'interdit, par un simple bout d'URL.
+    //
+    // La règle : ce recours ne peut désigner qu'une organisation d'essai. Un
+    // compte réel n'est jamais atteignable ainsi. Au pire, un paramètre
+    // oublié mène à un bac à sable ; jamais aux données d'un client.
+    if (data && data.is_test_organization) {
+      // Et il ne passe plus en silence : l'écran de santé le dira.
+      await signalerErreurFournisseur({
+        provider: "VOICE",
+        operation: "org-depuis-url",
+        message: `L'adresse de l'outil porte « ?org=${depuisUrl} ». Ce recours n'existe que pour les essais au navigateur : retirez-le des outils partagés.`,
+        correlationId: providerCallId,
+      });
+      return data.id as string;
+    }
+
+    if (data) {
+      await signalerErreurFournisseur({
+        provider: "VOICE",
+        operation: "org-depuis-url",
+        message: `L'adresse de l'outil porte « ?org=${depuisUrl} », qui désigne une organisation réelle. Ignoré : ce recours ne peut viser qu'une organisation d'essai.`,
+        correlationId: providerCallId,
+      });
+    }
   }
 
   // 4. Les métadonnées.
