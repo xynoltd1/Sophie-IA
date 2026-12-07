@@ -113,6 +113,10 @@ const FERMEES_EXPRES = new Set([
   // Journal d audit : ecrit par le service role, lu par personne avec une
   // session utilisateur. Une politique de lecture serait une fuite.
   "audit_logs",
+  // Compteur d appels d outil (0050) : tenu par le serveur pendant une
+  // conversation, pour arreter une boucle. Aucun ecran ne l affiche, et un
+  // navigateur n a aucune raison de le lire ni de l ecrire.
+  "call_tool_counters",
 ]);
 
 // Une table fermee expres n est sure que si personne ne la lit avec une

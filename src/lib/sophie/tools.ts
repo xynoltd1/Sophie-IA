@@ -1,5 +1,15 @@
 import "server-only";
 
+/**
+ * Combien de fois l'agenda peut être consulté pendant une conversation.
+ *
+ * Trois suffisent à un échange normal : un premier jour, un deuxième si le
+ * client change d'avis, une heure précise ensuite. Au-delà, c'est une boucle,
+ * et chaque tour coûte un aller-retour serveur, un appel au modèle et une
+ * synthèse vocale — pendant que le client entend la même phrase.
+ */
+const TOURS_MAX_AGENDA = 4;
+
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ensureCalendarFresh } from "@/lib/providers/calendar/service";
 import type { VoiceToolDefinition } from "@/lib/providers/voice/types";
@@ -184,6 +194,32 @@ const checkAvailability: ZeliToolType = {
       typeof args.duration_minutes === "number" && args.duration_minutes > 0
         ? Math.min(Math.round(args.duration_minutes), 480)
         : null;
+
+    // Garde-fou contre la boucle.
+    //
+    // Vu le 7 decembre 2026 : sept appels d affilee en quatorze secondes, et
+    // « Je consulte l agenda. Un instant. » dit sept fois a l appelant. Le
+    // modele recevait la meme reponse et rappelait.
+    //
+    // Le compteur est tenu par la base (migration 0050), pas par le modele :
+    // une boucle coute de l argent a chaque tour, et l IA n est jamais le
+    // verrou (section 20).
+    if (context.callId) {
+      const { data: tours } = await admin.rpc("compter_appel_outil", {
+        p_call_id: context.callId,
+        p_tool: "check_availability",
+      });
+
+      if (typeof tours === "number" && tours > TOURS_MAX_AGENDA) {
+        return {
+          result:
+            "Vous avez déjà consulté l'agenda plusieurs fois pendant cet appel. " +
+            "N'appelez plus check_availability. Demandez au client quels jours et " +
+            "quelles heures l'arrangeraient, enregistrez sa demande avec create_lead, " +
+            "et dites-lui que le professionnel le rappellera pour fixer l'heure.",
+        };
+      }
+    }
 
     const { data, error } = await admin.rpc("available_slots", {
       org_id: context.organizationId,

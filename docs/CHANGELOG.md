@@ -3,6 +3,56 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.46.0] — 2026-12-07 — Sept fois « je consulte l'agenda »
+
+Appel réel de 11h52, relevé seconde par seconde.
+
+L'appelant demande « neuf heures ». La transcription le coupe en morceaux :
+`91.`, `9.`, `Heures.` Le modèle appelle `check_availability`, reçoit la
+liste, n'y trouve pas son compte, et rappelle.
+
+**Sept fois en quatorze secondes**, en disant à chaque tour « Je consulte
+l'agenda. Un instant. »
+
+### Pourquoi une consigne n'aurait pas suffi
+
+On peut écrire dans le prompt « n'appelle pas cet outil en boucle ». La 0.41.0
+a déjà montré ce que vaut une consigne : `preferred_time` était écrit noir sur
+blanc dans la réponse de l'outil, et le modèle l'a ignoré.
+
+Une boucle coûte de l'argent à chaque tour — un aller-retour serveur, un appel
+au modèle, une synthèse vocale — pendant que le client entend la même phrase.
+Elle doit être arrêtée par le serveur.
+
+C'est le principe de la section 20, écrit pour la double réservation et qui
+vaut ici aussi : **l'IA n'est jamais le verrou.**
+
+### Migration 0050
+
+Une table `call_tool_counters`, une ligne par couple conversation/outil. Le
+compteur s'incrémente et se lit **en une seule opération**, donc deux appels
+simultanés ne peuvent pas lire le même chiffre. Il disparaît avec la
+conversation.
+
+Au-delà de quatre consultations dans le même appel, l'agenda ne répond plus.
+Il dit au modèle d'arrêter, de demander au client ses disponibilités,
+d'enregistrer la demande et d'annoncer un rappel — un refus sans issue
+relancerait la boucle sous une autre forme.
+
+Quatre, parce qu'un échange normal en demande trois au plus : un premier jour,
+un deuxième si le client change d'avis, une heure précise ensuite.
+
+### Prouvé sur une vraie base
+
+`scripts/base-locale/06_boucle_outils.sql` : sept incréments donnent 1 à 7
+sans saut, chaque outil a son propre compteur, chaque conversation aussi,
+`anon` reçoit une erreur de droits, et le compteur disparaît avec l'appel.
+
+### Vérifié
+
+689 tests · audit statique propre · lint, typecheck et build verts · 50
+migrations sur une vraie base PostgreSQL, sept scénarios exécutés.
+
 ## [0.45.0] — 2026-12-07 — L'agenda montre enfin pourquoi une heure est refusée
 
 Demande : « est-ce qu'on peut afficher dans l'agenda les heures déjà occupées

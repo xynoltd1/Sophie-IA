@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.45.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.46.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -198,7 +198,7 @@ appel **ne passe jamais par Vercel** : notre application n'expose que des outils
 appelés pendant la conversation (ADR-002) — c'est la contrainte la plus structurante du
 projet, et le premier critère de choix du fournisseur de voix.
 
-## Migrations — quarante-neuf
+## Migrations — cinquante
 
 ```
 0001_extensions_and_helpers      extensions, set_updated_at, normalize_phone, slugify
@@ -634,6 +634,28 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Lecon de la 0.46.0 — ce qui coute de l argent s arrete cote serveur
+
+Trois fois en une journee, la meme forme de defaut :
+
+- `preferred_time` : consigne dans la reponse d un outil, ignoree (0.41.0) ;
+- la liste de creneaux : lue comme complete alors qu elle etait un extrait
+  (0.42.0) ;
+- sept appels a l agenda d affilee, sans que rien ne les arrete (0.46.0).
+
+A chaque fois, le comportement attendu du modele etait ecrit quelque part. A
+chaque fois, le modele a fait autrement.
+
+**Une consigne oriente ; elle ne garantit rien.** Tout ce dont le cout ou le
+risque est reel — argent, double reservation, quota externe — se tient par le
+serveur ou par la base, jamais par une phrase adressee au modele.
+
+Le prompt reste utile : il evite la plupart des mauvais chemins. Mais il n est
+pas un verrou, et on ne lui confie pas ce qu on ne peut pas se permettre de
+perdre.
+
+---
 
 ## Lecon de la 0.45.0 — ce qui entre dans un calcul doit se voir a l ecran
 
