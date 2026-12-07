@@ -3,6 +3,27 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.50.1] — 2026-12-07 — L'essai ne cherchait l'assistant qu'à un seul endroit
+
+« Aucun assistant n'est rattaché à votre ligne », alors que les vrais appels
+fonctionnaient.
+
+Un seul assistant sert toutes les entreprises (ADR-021). Son identifiant vit
+donc dans la configuration de la plateforme, et la colonne de la ligne ne sert
+qu'à en imposer un autre. La route d'appel regardait les deux ; l'écran
+d'essai, un seul.
+
+L'essai mentait donc encore — pour une raison nouvelle, mais de la même
+famille : il n'empruntait pas tout à fait le chemin d'un vrai appel.
+
+Le message d'erreur dit maintenant la vérité : si aucun assistant n'est
+déclaré **nulle part**, c'est la même chose qui empêcherait Zeli de décrocher
+au téléphone.
+
+### Vérifié
+
+714 tests · audit statique propre · lint, typecheck et build verts.
+
 ## [0.50.0] — 2026-12-07 — Essayer Zeli pour de vrai, depuis l'application
 
 Une journée entière passée à essayer Zeli depuis la console du fournisseur

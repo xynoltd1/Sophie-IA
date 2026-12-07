@@ -5,6 +5,7 @@ import { can } from "@/lib/auth/permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { accueilPourOrganisation } from "@/lib/sophie/runtime";
 import { reponseAssistant } from "@/lib/sophie/assistant-response";
+import { reglages } from "@/lib/config/platform";
 
 export interface EssaiPret {
   error?: string;
@@ -65,10 +66,25 @@ export async function preparerEssai(): Promise<EssaiPret> {
     };
   }
 
-  if (!accueil.assistantId) {
+  // L'assistant se cherche aux DEUX endroits, exactement comme le fait la
+  // route d'appel.
+  //
+  // Un seul assistant sert toutes les entreprises (ADR-021) : son identifiant
+  // vit donc dans la configuration de la plateforme, et la colonne de la
+  // ligne ne sert qu'à en imposer un autre. Ne regarder que la colonne
+  // affichait « aucun assistant rattaché » alors que les vrais appels
+  // fonctionnaient — l'essai mentait, encore.
+  const config = await reglages("voice", {
+    assistant_id: process.env.VOICE_ASSISTANT_ID?.trim() ?? "",
+  });
+
+  const assistantId =
+    accueil.assistantId?.trim() || String(config.assistant_id ?? "").trim();
+
+  if (!assistantId) {
     return {
       error:
-        "Aucun assistant n’est rattaché à votre ligne. Terminez la configuration téléphonique d’abord.",
+        "Aucun assistant n’est déclaré, ni sur votre ligne ni dans la configuration de la plateforme. C’est la même chose qui empêcherait Zeli de décrocher au téléphone.",
     };
   }
 
@@ -83,11 +99,11 @@ export async function preparerEssai(): Promise<EssaiPret> {
     return { error: "L’essai n’a pas pu être préparé. Réessayez." };
   }
 
-  const reponse = reponseAssistant(accueil.assistantId, accueil);
+  const reponse = reponseAssistant(assistantId, accueil);
 
   return {
     clePublique,
-    assistantId: accueil.assistantId,
+    assistantId,
     essaiId: session.id as string,
     overrides: {
       ...reponse.assistantOverrides,

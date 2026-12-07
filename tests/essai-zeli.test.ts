@@ -40,7 +40,7 @@ describe("essai de Zeli depuis l application", () => {
   it("les consignes viennent de la fonction qui repond aux vrais appels", () => {
     // Pas une copie : la meme. Une seconde fonction finirait par diverger,
     // et l essai cesserait de prouver quoi que ce soit.
-    expect(ACTION).toContain("reponseAssistant(accueil.assistantId, accueil)");
+    expect(ACTION).toContain("reponseAssistant(assistantId, accueil)");
     expect(ACTION).toContain("accueilPourOrganisation");
   });
 
@@ -98,6 +98,16 @@ describe("essai de Zeli depuis l application", () => {
     // ouvert.
     expect(CLIENT).toContain("return () => {");
     expect(CLIENT).toContain("vapi.current?.stop()");
+  });
+
+  it("l assistant se cherche aux deux endroits, comme un vrai appel", () => {
+    // Un seul assistant sert toutes les entreprises (ADR-021) : son
+    // identifiant vit dans la configuration de la plateforme, et la colonne
+    // de la ligne ne sert qu a en imposer un autre. Ne regarder que la
+    // colonne affichait « aucun assistant rattache » alors que les vrais
+    // appels fonctionnaient.
+    expect(ACTION).toContain('reglages("voice"');
+    expect(ACTION).toContain("accueil.assistantId?.trim() || String(config.assistant_id");
   });
 
   it("l ecran dit quoi faire quand la cle manque", () => {
