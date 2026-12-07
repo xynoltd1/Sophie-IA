@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { VapiVoiceProvider } from "@/lib/providers/voice/vapi";
 import { accueilPourNumero } from "@/lib/sophie/runtime";
 import {
@@ -9,6 +9,7 @@ import {
 import { reglages } from "@/lib/config/platform";
 import { signalerErreurFournisseur } from "@/lib/platform/errors";
 import { consignerRefusWebhook } from "@/lib/providers/voice/authentification";
+import { ensureCalendarFresh } from "@/lib/providers/calendar/service";
 
 export const dynamic = "force-dynamic";
 // Le fournisseur attend 7,5 secondes, délai non configurable, au-delà duquel
@@ -120,6 +121,34 @@ export async function POST(request: NextRequest) {
         correlationId: numeroAppele,
       });
     }
+
+    // L'agenda se rafraichit MAINTENANT, pendant que la phrase d'accueil se
+    // joue, et non quand l'appelant demande un creneau.
+    //
+    // `check_availability` appelle `ensureCalendarFresh`. Quand l agenda etait
+    // perime, la synchronisation avec Google partait au milieu de la
+    // conversation : l appelant entendait le silence pendant tout ce temps.
+    // C est la plus longue attente du parcours, et la seule qu on puisse
+    // deplacer sans rien changer a l exactitude.
+    //
+    // Deplacer n est pas supprimer : l outil verifie toujours la fraicheur.
+    // S il trouve l agenda a jour, il n attend rien. S il le trouve perime
+    // malgre tout, il synchronise comme avant. Aucun creneau n est propose
+    // sur une information ancienne.
+    after(async () => {
+      try {
+        await ensureCalendarFresh(accueil.organizationId);
+      } catch (cause) {
+        // Un agenda non rafraichi n est pas une panne d appel : l outil
+        // reessaiera. Mais le silence sur cet echec en serait une.
+        await signalerErreurFournisseur({
+          provider: "CALENDAR",
+          operation: "prechauffage-appel",
+          message: cause instanceof Error ? cause.message : "echec inconnu",
+          correlationId: numeroAppele,
+        });
+      }
+    });
 
     return NextResponse.json(reponseAssistant(assistantId, accueil));
   } catch (cause) {

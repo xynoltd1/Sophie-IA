@@ -277,3 +277,32 @@ L'erreur a été commise une fois, le 3 décembre 2026, dans une estimation de
 travail : trois à quatre jours annoncés pour une installation automatique qui
 n'en demande qu'un. `tests/outils-partages.test.ts` fige l'ordre des recours
 pour que la garantie tienne.
+
+## La latence d un appel, et ou elle se regle (2026-12-07)
+
+« Zeli attend deux ou trois secondes avant de parler. » Le silence entendu au
+telephone est la somme de plusieurs attentes. Les voici, de la plus lourde a la
+plus legere, avec l endroit ou chacune se regle.
+
+| Source | Ordre de grandeur | Ou cela se regle |
+|---|---|---|
+| Modele de synthese vocale | 75 ms a 1 200 ms | Assistant → Voice. Un modele « Flash » ou « Turbo » remplace « Multilingual v2 » |
+| Modele de langage | 300 ms a plusieurs secondes | Assistant → Model. Un modele de raisonnement reflechit avant de repondre |
+| Detection de fin de phrase | 200 ms a 700 ms | Assistant → Advanced → Smart Endpointing |
+| Attente avant de parler | reglable | Assistant → Advanced → Wait Seconds |
+| Appel d outil : reseau vers la base | ~100 ms par aller-retour | **ce depot** — deux retires en 0.38.0 |
+| Appel d outil : Google Agenda | 300 ms a 800 ms | hors de notre portee |
+
+Deux pieges constates :
+
+- **Les modifications non publiees ne s appliquent pas.** Un assistant laisse
+  en « Draft » continue de repondre avec ses anciens reglages. Baisser
+  `Wait Seconds` sans publier ne change rien.
+- **Le modele de synthese pese plus que tout le reste.** Passer de
+  « Multilingual v2 » a un modele rapide retire plus d une seconde, bien plus
+  que tout ce que le code peut gagner.
+
+Cote depot, la regle est : **rien sur le chemin critique que l appelant n
+attend pas.** Les lectures independantes partent ensemble, et tout ce qui peut
+attendre la fin passe par `after()`. `tests/latence-outils.test.ts` le
+verifie.

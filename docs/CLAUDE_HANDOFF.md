@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.37.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.39.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -634,6 +634,26 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Lecon de la 0.39.0 — le travail lent se fait avant qu on en ait besoin
+
+La plus longue attente d un appel n etait pas un calcul : c etait une
+synchronisation Google lancee au moment ou l appelant posait sa question.
+
+Trois facons de traiter une attente, dans l ordre de preference :
+
+1. **La deplacer avant** — le travail se fait pendant que la phrase d accueil
+   se joue. L exactitude ne change pas, seule l heure du travail change.
+2. **La deplacer apres** — par `after()`, pour ce que personne n attend
+   (l historique).
+3. **La supprimer** — seulement si elle ne servait a rien.
+
+Ce qu il ne faut PAS faire : supprimer la verification pour aller plus vite.
+`check_availability` verifie toujours la fraicheur de l agenda. Un creneau
+propose sur une information ancienne serait un rendez-vous en double, et la
+section 19 l interdit.
+
+---
 
 ## Lecon de la 0.37.0 — une consigne qui depend d une variable vide n est plus une consigne
 

@@ -138,21 +138,28 @@ const checkAvailability: ZeliToolType = {
 
     const admin = createAdminClient();
 
-    const { data: org } = await admin
-      .from("organizations")
-      .select("timezone")
-      .eq("id", context.organizationId)
-      .maybeSingle();
-
-    const timezone = (org?.timezone as string | undefined) ?? "Europe/Brussels";
-
     // Fraîcheur de l'agenda AVANT de proposer quoi que ce soit.
     //
     // On tente d'abord une synchronisation : la tâche planifiee ne tourne
     // qu'une fois par jour (ADR-024), elle ne suffit pas a garantir la
     // fraîcheur pendant un appel. Si Google ne répond pas assez vite, on
     // n'insiste pas et la regle ci-dessous s'applique.
-    await ensureCalendarFresh(context.organizationId);
+    //
+    // Le fuseau se lit EN MEME TEMPS : il ne depend pas de l agenda, et
+    // l attendre avant allongeait d un aller-retour le silence entendu par
+    // l appelant. Depuis la 0.39.0, la synchronisation part des le debut de
+    // l appel (route assistant), donc elle trouve le plus souvent un agenda
+    // deja a jour et rend la main tout de suite.
+    const [{ data: org }] = await Promise.all([
+      admin
+        .from("organizations")
+        .select("timezone")
+        .eq("id", context.organizationId)
+        .maybeSingle(),
+      ensureCalendarFresh(context.organizationId),
+    ]);
+
+    const timezone = (org?.timezone as string | undefined) ?? "Europe/Brussels";
 
     const { data: etatBrut } = await admin.rpc("calendar_sync_state", {
       org_id: context.organizationId,

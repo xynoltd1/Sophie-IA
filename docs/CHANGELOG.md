@@ -3,6 +3,78 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.39.0] — 2026-12-07 — L'agenda se synchronise avant qu'on en ait besoin
+
+Chez le fournisseur vocal, la chaîne est désormais au plancher : transcription
+410 ms, modèle 600 ms, voix 410 ms, soit **1420 ms**. Le reste du silence
+venait d'ici.
+
+### La plus longue attente était une synchronisation Google
+
+`check_availability` appelait `ensureCalendarFresh`. Quand l'agenda était
+périmé, la synchronisation avec Google partait **au milieu de la
+conversation**, pendant que l'appelant attendait en silence. Une tâche
+planifiée ne tourne qu'une fois par jour (ADR-024) : pendant un appel, l'agenda
+était souvent périmé.
+
+La synchronisation part maintenant **dès la demande d'assistant**, c'est-à-dire
+avant même que Zeli dise bonjour, et pendant que la phrase d'accueil se joue.
+Quand l'appelant demande un créneau quelques secondes plus tard, l'agenda est
+déjà à jour et l'outil rend la main tout de suite.
+
+**Déplacer n'est pas supprimer.** L'outil vérifie toujours la fraîcheur avant
+de proposer quoi que ce soit. S'il trouve l'agenda périmé malgré tout, il
+synchronise comme avant. Aucun créneau n'est proposé sur une information
+ancienne : la section 19 l'interdit, et ce changement ne la touche pas.
+
+Un préchauffage raté est signalé au lieu d'être avalé. Ce n'est pas une panne
+d'appel — l'outil réessaiera — mais le silence sur cet échec en serait une.
+
+### Et une lecture de moins dans la file
+
+Le fuseau horaire de l'entreprise était lu **avant** la vérification de
+l'agenda, alors qu'il n'en dépend pas. Les deux partent ensemble.
+
+### Vérifié
+
+653 tests · audit statique propre · lint, typecheck et build verts.
+
+## [0.38.0] — 2026-12-07 — Deux allers-retours de moins dans le silence
+
+« Zeli attend deux ou trois secondes avant de parler. »
+
+Ce silence a plusieurs sources, et toutes ne sont pas dans ce dépôt. Celles qui
+le sont ont été mesurées et corrigées.
+
+### Le chemin d'un appel d'outil
+
+Pendant qu'un outil s'exécute, l'appelant entend le silence. Le serveur est à
+Francfort, la base en Irlande : chaque aller-retour coûte environ un dixième de
+seconde, et il y en avait deux de trop à **chaque** appel d'outil.
+
+1. `call_is_test` et la lecture de l'appel étaient attendus l'un après l'autre,
+   alors qu'ils ne dépendent pas l'un de l'autre. Ils partent maintenant
+   ensemble.
+2. L'écriture dans l'historique était attendue **avant** la réponse, alors que
+   personne ne l'attend : ni le modèle, ni l'appelant. Elle part maintenant
+   après, par `after()`, qui garantit que le travail s'exécute quand même au
+   lieu d'être interrompu avec la fonction. Une promesse laissée seule aurait
+   été perdue, et l'historique aurait menti par omission.
+
+Une historisation refusée est désormais signalée au lieu de disparaître :
+`after` protège du travail interrompu, pas d'une écriture rejetée.
+
+### Ce que cela ne corrige pas
+
+Environ deux dixièmes de seconde par appel d'outil. C'est réel, et c'est loin
+des deux à trois secondes constatées. Le reste se règle chez le fournisseur
+vocal : le modèle de synthèse vocale, le modèle de langage, et la détection de
+fin de phrase. Ces réglages sont documentés dans `docs/INTEGRATIONS.md`.
+
+### Vérifié
+
+649 tests · audit statique propre · lint, typecheck et build verts.
+
 ## [0.37.0] — 2026-12-07 — Les essais au navigateur, et un accueil vide
 
 Deux défauts constatés pendant un essai, et une même cause derrière le premier :

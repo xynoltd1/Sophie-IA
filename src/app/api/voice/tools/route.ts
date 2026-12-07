@@ -1,8 +1,9 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { VapiVoiceProvider } from "@/lib/providers/voice/vapi";
 import { findTool } from "@/lib/sophie/tools";
 import { consignerRefusWebhook } from "@/lib/providers/voice/authentification";
+import { signalerErreurFournisseur } from "@/lib/platform/errors";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 25;
@@ -108,19 +109,26 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
 
-  const { data: estTest } = await admin.rpc("call_is_test", {
-    org_id: organizationId,
-    requested_test: true,
-  });
-
-  // L'appel tel que NOUS l'avons enregistré. Le numéro de l'appelant vient du
-  // réseau téléphonique, jamais de ce que le modèle a cru entendre : c'est la
+  // Les deux lectures sont independantes : les attendre l une apres l autre
+  // ajoutait un aller-retour vers la base a CHAQUE appel d outil, pendant que
+  // l appelant attend en silence. Le serveur est a Francfort, la base en
+  // Irlande : un aller-retour inutile coute environ un dixieme de seconde,
+  // et il y en avait un par outil.
+  //
+  // L'appel tel que NOUS l'avons enregistré : le numéro de l'appelant vient du
+  // réseau téléphonique, jamais de ce que le modèle a cru entendre. C'est la
   // seule donnée de la conversation qu'on ne peut pas mal comprendre.
-  const { data: appelEnregistre } = await admin
-    .from("calls")
-    .select("id, from_e164")
-    .eq("provider_call_id", appel.providerCallId)
-    .maybeSingle();
+  const [{ data: estTest }, { data: appelEnregistre }] = await Promise.all([
+    admin.rpc("call_is_test", {
+      org_id: organizationId,
+      requested_test: true,
+    }),
+    admin
+      .from("calls")
+      .select("id, from_e164")
+      .eq("provider_call_id", appel.providerCallId)
+      .maybeSingle(),
+  ]);
 
   try {
     const resultat = await outil.handler(appel.arguments, {
@@ -133,14 +141,32 @@ export async function POST(request: NextRequest) {
       callId: (appelEnregistre?.id as string | null) ?? null,
     });
 
-    await admin.from("activities").insert({
-      organization_id: organizationId,
-      actor_kind: "SOPHIE",
-      type: "SOPHIE_TOOL_CALLED",
-      subject_type: "call",
-      summary: `${appel.name}${resultat.error ? " — refusé" : ""}`,
-      metadata: { tool: appel.name, arguments: appel.arguments },
-      correlation_id: null,
+    // L'historique part APRES la reponse. Personne n attend cette ecriture :
+    // ni le modele, ni l appelant. L attendre avant de repondre ajoutait un
+    // aller-retour de plus au silence entendu au telephone.
+    //
+    // `after` garantit que le travail s execute quand meme sur Vercel, au lieu
+    // d etre interrompu avec la fonction — une promesse laissee en suspens
+    // serait perdue, et l historique mentirait par omission.
+    after(async () => {
+      const { error } = await admin.from("activities").insert({
+        organization_id: organizationId,
+        actor_kind: "SOPHIE",
+        type: "SOPHIE_TOOL_CALLED",
+        subject_type: "call",
+        summary: `${appel.name}${resultat.error ? " — refusé" : ""}`,
+        metadata: { tool: appel.name, arguments: appel.arguments },
+        correlation_id: null,
+      });
+      if (error) {
+        // Sans cela, une historisation qui echoue disparait en silence.
+        await signalerErreurFournisseur({
+          provider: "VOICE",
+          operation: "tool-activity",
+          message: error.message,
+          correlationId: appel.providerCallId,
+        });
+      }
     });
 
     return NextResponse.json(
