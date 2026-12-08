@@ -124,6 +124,8 @@ describe("prompt du fournisseur vocal", () => {
     // Une consigne placee dans la reponse d un outil n est qu une suggestion.
     // Une consigne placee dans le prompt est une regle.
     expect(SUITE).toContain("preferred_time");
+    // Le service decide de la duree, et la duree decide des creneaux.
+    expect(SUITE).toContain("Tu ne calcules jamais la durée");
     expect(SUITE).toContain("ne contient jamais toutes les heures libres");
     expect(SUITE).toContain("sans l'avoir vérifiée");
   });

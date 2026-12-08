@@ -52,3 +52,52 @@ describe("heures occupees dans l agenda", () => {
     expect(PAGE).not.toContain("rendezVous.length === 0");
   });
 });
+
+/**
+ * La duree du rendez-vous suit le service demande.
+ *
+ * ## Ce qui a ete constate le 8 decembre 2026
+ *
+ * « Essayez de prendre vers 10 h. »
+ * « Je n ai pas de creneau libre precisement a 10 h demain. »
+ *
+ * C etait exact — un rendez-vous de 9 h a 10 h, plus la marge, occupait
+ * jusqu a 10 h 15 — mais exact pour la mauvaise raison : l agenda etait
+ * interroge avec la duree standard, quel que soit le soin demande.
+ *
+ * Un detartrage prend 45 minutes, une urgence 30, une couronne 60. La duree
+ * de chaque service etait lue en base puis **jetee** : le modele ne
+ * l apprenait jamais, et demandait donc toujours la meme chose.
+ */
+describe("duree du rendez-vous selon le service", () => {
+  const OUTILS = readFileSync("src/lib/sophie/tools.ts", "utf8");
+
+  it("la duree de chaque service est dite au modele", () => {
+    // Elle etait selectionnee puis perdue : le modele ne pouvait pas savoir
+    // qu un soin dure plus longtemps qu un autre.
+    expect(OUTILS).toContain("service.duration_minutes");
+    expect(OUTILS).toContain("} minutes`");
+  });
+
+  it("l outil accepte le nom du service", () => {
+    expect(OUTILS).toContain("Nom exact du service demandé par le client");
+  });
+
+  it("c est le serveur qui lit la duree, pas le modele qui la devine", () => {
+    // Le modele ne calcule jamais une verite metier (section 62).
+    const bloc = OUTILS.slice(OUTILS.indexOf("const serviceDemande"));
+    expect(bloc.slice(0, 900)).toContain('.from("services")');
+    expect(bloc.slice(0, 900)).toContain("duration_minutes");
+  });
+
+  it("les accents et les majuscules n empechent pas de trouver le service", () => {
+    // Le modele repete ce qu il a entendu : « detartrage », « Détartrage ».
+    expect(OUTILS).toContain("function comparable");
+    expect(OUTILS).toContain("normalize(\"NFD\")");
+  });
+
+  it("la reponse dit avec quelle duree elle a cherche", () => {
+    // Sans cela, personne ne peut comprendre pourquoi une heure est refusee.
+    expect(OUTILS).toContain("pour « ${serviceRetenu} » (${duree} minutes)");
+  });
+});

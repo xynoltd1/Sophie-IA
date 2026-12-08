@@ -10,6 +10,24 @@ import "server-only";
  */
 const TOURS_MAX_AGENDA = 4;
 
+/**
+ * Deux noms de service rapprochés sans se soucier des accents ni des
+ * majuscules.
+ *
+ * Le modèle répète ce qu'il a entendu : « detartrage », « Détartrage »,
+ * « DÉTARTRAGE ». Comparer les chaînes brutes ferait échouer la lecture de la
+ * durée une fois sur deux, et l'agenda retomberait sur la durée standard sans
+ * que rien ne le signale.
+ */
+function comparable(texte: string): string {
+  return texte
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ensureCalendarFresh } from "@/lib/providers/calendar/service";
 import type { VoiceToolDefinition } from "@/lib/providers/voice/types";
@@ -80,10 +98,19 @@ const checkAvailability: ZeliToolType = {
           type: "string",
           description: "Date souhaitée au format AAAA-MM-JJ.",
         },
+        service: {
+          type: "string",
+          description:
+            "Nom exact du service demandé par le client, tel qu'il figure " +
+            "dans la liste des services. La durée du rendez-vous en dépend : " +
+            "un soin court laisse passer des créneaux qu'un soin long ne " +
+            "permet pas. À renseigner dès que le client dit ce qu'il veut.",
+        },
         duration_minutes: {
           type: "number",
           description:
-            "Durée de l'intervention en minutes, si elle est connue.",
+            "Durée en minutes. À n'utiliser que si aucun service ne correspond : " +
+            "sinon renseignez « service », et la durée sera lue dans la fiche.",
         },
         preferred_time: {
           type: "string",
@@ -190,10 +217,42 @@ const checkAvailability: ZeliToolType = {
       };
     }
 
-    const duree =
+    // La durée vient du SERVICE demandé, et c'est le serveur qui la lit.
+    //
+    // Un détartrage prend 45 minutes, une urgence 30, une couronne 60. Si
+    // l'agenda est toujours interrogé avec la durée standard, un créneau de
+    // 30 minutes est refusé parce qu'il n'en contient pas 60 — et le client
+    // s'entend dire « je n'ai rien à 10 h » alors que son soin y tiendrait.
+    //
+    // La durée n'est pas demandée au modèle : il la devinerait. Il nomme le
+    // service, le serveur lit la durée en base. Le modèle ne calcule jamais
+    // une vérité métier (section 62).
+    const serviceDemande = texte(args, "service");
+    let duree =
       typeof args.duration_minutes === "number" && args.duration_minutes > 0
         ? Math.min(Math.round(args.duration_minutes), 480)
         : null;
+    let serviceRetenu: string | null = null;
+
+    if (serviceDemande) {
+      const { data: services } = await admin
+        .from("services")
+        .select("name, duration_minutes")
+        .eq("organization_id", context.organizationId)
+        .eq("is_active", true);
+
+      const trouve = (services ?? []).find(
+        (s) => comparable(String(s.name)) === comparable(serviceDemande),
+      ) ??
+        (services ?? []).find((s) =>
+          comparable(String(s.name)).includes(comparable(serviceDemande)),
+        );
+
+      if (trouve?.duration_minutes) {
+        duree = Math.min(Math.round(Number(trouve.duration_minutes)), 480);
+        serviceRetenu = String(trouve.name);
+      }
+    }
 
     // Garde-fou contre la boucle.
     //
@@ -308,7 +367,12 @@ const checkAvailability: ZeliToolType = {
 
     return {
       result:
-        `${creneaux.length} créneau${creneaux.length > 1 ? "x" : ""} libre${creneaux.length > 1 ? "s" : ""} le ${jourDit}. ` +
+        `${creneaux.length} créneau${creneaux.length > 1 ? "x" : ""} libre${creneaux.length > 1 ? "s" : ""} le ${jourDit}` +
+        (serviceRetenu
+          ? ` pour « ${serviceRetenu} » (${duree} minutes). `
+          : duree
+            ? ` pour ${duree} minutes. `
+            : ". ") +
         `Le premier est ${premier}, le dernier ${dernier}. ` +
         `Rien n'est libre avant ${premier} ce jour-là. ` +
         `Exemples à proposer : ${proposes.join(", ")}. ` +
@@ -387,6 +451,7 @@ const getBusinessInformation: ZeliToolType = {
 
       const services = (data ?? []) as {
         name: string;
+        duration_minutes: number | null;
         price_indication: string | null;
         is_urgent: boolean;
       }[];
@@ -406,7 +471,13 @@ const getBusinessInformation: ZeliToolType = {
             const prix = service.price_indication
               ? ` — tarif annoncé : ${service.price_indication}`
               : " — aucun tarif communiqué, dites que le professionnel établira un devis";
-            return `${service.name}${prix}${service.is_urgent ? " (traité en urgence)" : ""}`;
+            // La durée était lue en base puis jetée. Le modèle ne pouvait donc
+            // pas savoir qu'un détartrage prend plus de temps qu'une urgence,
+            // et interrogeait l'agenda avec la durée standard pour tout.
+            const minutes = service.duration_minutes
+              ? ` — ${service.duration_minutes} minutes`
+              : "";
+            return `${service.name}${minutes}${prix}${service.is_urgent ? " (traité en urgence)" : ""}`;
           })
           .join(" ; "),
       };

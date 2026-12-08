@@ -3,6 +3,51 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.52.0] — 2026-12-08 — La durée du rendez-vous suit enfin le soin demandé
+
+Essai réel, 8 décembre :
+
+> « Essayez de prendre vers 10 h. »
+>
+> « Je n'ai pas de créneau libre précisément à 10 h demain. »
+
+C'était exact — un rendez-vous de 9 h à 10 h, plus la marge de 15 minutes,
+occupait jusqu'à 10 h 15 — mais exact pour la mauvaise raison.
+
+### La durée était lue, puis jetée
+
+`get_business_information` sélectionnait `duration_minutes` pour chaque service
+et ne l'écrivait jamais dans sa réponse. Le modèle ne pouvait donc pas savoir
+qu'une urgence prend 30 minutes et une couronne 60. Il interrogeait l'agenda
+avec la durée standard, pour tout.
+
+Conséquence : un créneau de 30 minutes était refusé parce qu'il n'en contenait
+pas 60, et le client s'entendait dire « je n'ai rien » alors que son soin y
+tenait.
+
+C'est la quatrième fois en deux jours qu'une valeur est lue en base puis
+perdue en chemin — après la langue, la date et le nom du professionnel.
+
+### Ce qui change
+
+Les services sont annoncés avec leur durée : « Détartrage — 45 minutes ».
+
+`check_availability` accepte le **nom du service**, et c'est le serveur qui lit
+la durée correspondante. Le modèle nomme ; il ne calcule pas. Une durée devinée
+serait une vérité métier inventée (section 62).
+
+La comparaison des noms ignore accents et majuscules : le modèle répète ce
+qu'il a entendu, et « detartrage » ne doit pas faire échouer la lecture en
+silence.
+
+La réponse dit avec quelle durée elle a cherché — « 12 créneaux libres le
+mercredi 9 décembre pour « Détartrage » (45 minutes) » — sans quoi personne ne
+peut comprendre pourquoi une heure est refusée.
+
+### Vérifié
+
+724 tests · audit statique propre · lint, typecheck et build verts.
+
 ## [0.51.0] — 2026-12-07 — L'application interdisait le micro sur toutes ses pages
 
 L'écran « Essayer Zeli » affichait « la connexion au fournisseur vocal a
