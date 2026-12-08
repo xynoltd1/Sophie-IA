@@ -101,3 +101,73 @@ describe("duree du rendez-vous selon le service", () => {
     expect(OUTILS).toContain("pour « ${serviceRetenu} » (${duree} minutes)");
   });
 });
+
+/**
+ * L agenda dit quand il a verifie Google, et permet de le refaire.
+ *
+ * ## Ce qui a coute une matinee, le 8 decembre 2026
+ *
+ * L ecran ne montrait aucune heure occupee. Trois lectures etaient possibles :
+ *
+ *   - l agenda Google est vide ;
+ *   - la synchronisation s est arretee il y a trois jours ;
+ *   - l affichage est casse.
+ *
+ * Les trois se ressemblent a l ecran et n ont rien a voir. Il a fallu quatre
+ * requetes SQL pour trancher — alors que la reponse tenait en une ligne :
+ * « verifie il y a 4 minutes ».
+ *
+ * La synchronisation tourne une fois par jour et au debut de chaque appel.
+ * Attendre le lendemain pour savoir si l on a bien compris n est pas une
+ * facon de travailler.
+ */
+describe("etat de la synchronisation sur l agenda", () => {
+  const PAGE = readFileSync("src/app/(app)/app/agenda/page.tsx", "utf8");
+  const BOUTON = readFileSync(
+    "src/app/(app)/app/agenda/bouton-synchro.tsx",
+    "utf8",
+  );
+  const ACTION = readFileSync(
+    "src/app/(app)/app/agenda/synchroniser.ts",
+    "utf8",
+  );
+  const SERVICE = readFileSync(
+    "src/lib/providers/calendar/service.ts",
+    "utf8",
+  );
+
+  it("la date de la derniere verification est affichee", () => {
+    expect(PAGE).toContain("derniere={calendrier.lastSyncedAt}");
+    expect(BOUTON).toContain("Agenda Google vérifié");
+  });
+
+  it("un agenda jamais synchronise le dit, au lieu de paraitre vide", () => {
+    expect(BOUTON).toContain("jamais synchronisé");
+  });
+
+  it("la date est lisible, pas brute", () => {
+    expect(BOUTON).toContain("il y a ${minutes} minute");
+    expect(BOUTON).toContain("à l’instant");
+  });
+
+  it("une demande explicite passe outre la fraicheur", () => {
+    // Repondre « c est deja a jour » a quelqu un qui demande une mise a jour,
+    // c est lui refuser le seul moyen qu il a de verifier.
+    expect(ACTION).toContain("force: true");
+    expect(SERVICE).toContain("!options.force && dernière && dernière > seuil");
+  });
+
+  it("une demande explicite passe aussi outre les echecs repetes", () => {
+    expect(SERVICE).toContain("!options.force &&\n    (data.consecutive_failures");
+  });
+
+  it("le role est verifie avant de lancer une synchronisation", () => {
+    expect(ACTION).toContain('can(org.role, "organization:update")');
+  });
+
+  it("une erreur de Google est rapportee telle quelle", () => {
+    // « La synchronisation a echoue » n apprend rien : c est le message de
+    // Google qui dit s il faut reconnecter ou attendre.
+    expect(ACTION).toContain("Google a refusé : ${cause.message}");
+  });
+});

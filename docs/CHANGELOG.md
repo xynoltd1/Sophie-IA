@@ -3,6 +3,47 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.53.0] — 2026-12-08 — Un agenda vide ne dit pas pourquoi il est vide
+
+L'écran de l'agenda ne montrait aucune heure occupée. Trois lectures étaient
+possibles :
+
+- l'agenda Google est vide ;
+- la synchronisation s'est arrêtée il y a trois jours ;
+- l'affichage est cassé.
+
+Les trois se ressemblent à l'écran et n'ont rien à voir. Il a fallu quatre
+requêtes SQL pour trancher — alors que la réponse tenait en une ligne :
+**« Agenda Google vérifié il y a 4 minutes. »**
+
+C'était la première : Google était vide après le 4 décembre, et tout
+fonctionnait.
+
+### Ce qui change
+
+L'agenda affiche la date de la dernière vérification, en clair — « il y a 4
+minutes », « il y a 3 jours », ou « jamais synchronisé » — et un bouton
+**Mettre à jour maintenant**.
+
+La synchronisation ne tourne qu'une fois par jour (ADR-024) et au début de
+chaque appel. Attendre le lendemain pour savoir si l'on a bien compris n'est
+pas une façon de travailler.
+
+### Une demande explicite passe outre
+
+`ensureCalendarFresh` refuse de synchroniser si la dernière est récente, ou
+après trois échecs. Ces deux garde-fous protègent les appels automatiques, pas
+un clic : répondre « c'est déjà à jour » à quelqu'un qui demande une mise à
+jour, c'est lui refuser le seul moyen qu'il a de vérifier.
+
+Une erreur de Google est rapportée telle quelle. « La synchronisation a
+échoué » n'apprend rien ; c'est le message de Google qui dit s'il faut
+reconnecter ou attendre.
+
+### Vérifié
+
+731 tests · audit statique propre · lint, typecheck et build verts.
+
 ## [0.52.0] — 2026-12-08 — La durée du rendez-vous suit enfin le soin demandé
 
 Essai réel, 8 décembre :

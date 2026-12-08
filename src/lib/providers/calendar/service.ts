@@ -642,7 +642,19 @@ export async function removeAppointment(params: {
  */
 export async function ensureCalendarFresh(
   organizationId: string,
-  options: { timeoutMs?: number } = {},
+  options: {
+    timeoutMs?: number;
+    /**
+     * Synchroniser même si la dernière est récente, et même après plusieurs
+     * échecs.
+     *
+     * Réservé à une demande explicite du professionnel : lui répondre « c'est
+     * déjà à jour » quand il demande une mise à jour, c'est lui refuser le
+     * seul moyen qu'il a de vérifier. Les deux garde-fous ci-dessous
+     * protègent les appels automatiques, pas un clic.
+     */
+    force?: boolean;
+  } = {},
 ): Promise<{
   synced: boolean;
   reason: "FRESH" | "SYNCED" | "SKIPPED" | "TIMEOUT" | "FAILED";
@@ -662,11 +674,14 @@ export async function ensureCalendarFresh(
   if (!data) return { synced: false, reason: "SKIPPED" };
 
   const dernière = data.last_synced_at as string | null;
-  if (dernière && dernière > seuil) return { synced: false, reason: "FRESH" };
+  if (!options.force && dernière && dernière > seuil) {
+    return { synced: false, reason: "FRESH" };
+  }
 
   // Une connexion cassée (jeton révoqué, agenda supprimé) ne doit pas ajouter
   // son délai d'attente à chaque chargement de page.
   if (
+    !options.force &&
     (data.consecutive_failures as number | null) !== null &&
     (data.consecutive_failures as number) >= 3
   ) {

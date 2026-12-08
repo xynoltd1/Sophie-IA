@@ -2,6 +2,7 @@ import { requireOrganization } from "@/lib/auth/session";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Sheet, SectionTitle } from "@/components/ui/sheet";
 import { EmptyState, ErrorState } from "@/components/ui/states";
+import { BoutonSynchro } from "./bouton-synchro";
 import { BookingPanel } from "./booking-panel";
 import { AppointmentActions } from "./appointment-actions";
 import {
@@ -163,6 +164,12 @@ export default async function AgendaPage() {
           </Link>
         </Sheet>
       ) : null}
+
+      {/* La date de la dernière vérification, et de quoi la forcer.
+          Un agenda qui paraît vide peut vouloir dire « rien n'est occupé » ou
+          « la synchronisation s'est arrêtée il y a trois jours ». Les deux se
+          ressemblent à l'écran et n'ont rien à voir. */}
+      <BoutonSynchro derniere={calendrier.lastSyncedAt} />
 
       <BookingPanel
         defaultDay={todayISO()}

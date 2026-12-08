@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.52.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.53.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -634,6 +634,24 @@ fonction `sophie_runtime_for_number`, dossiers `lib/sophie/` et `/app/sophie`, c
 d'énumération. C'est délibéré (ADR-052) et un test l'autorise explicitement. Ce même
 test échoue sur toute mention **visible** de l'ancien nom : avant d'ajouter un texte,
 vérifier qu'il dit Zeli.
+
+## Lecon de la 0.53.0 — un ecran vide doit dire POURQUOI il est vide
+
+« Aucune heure occupee » peut vouloir dire : rien n est occupe, la
+synchronisation s est arretee, ou l affichage est casse. Les trois se
+ressemblent, et seule la premiere est une bonne nouvelle.
+
+Quatre requetes SQL ont ete necessaires pour trancher, alors que la reponse
+tenait dans une ligne a l ecran.
+
+**Tout affichage qui depend d une donnee rapatriee d ailleurs doit dire quand
+elle a ete rapatriee**, et permettre de la rapatrier. Sinon le vide est
+ambigu, et l ambiguite se paie en heures.
+
+C est la suite de la lecon de la 0.45.0 : ce qui entre dans un calcul doit se
+voir a l ecran. Ici, c est la fraicheur de la donnee qui doit s y voir.
+
+---
 
 ## Lecon de la 0.51.0 — livrer sans avoir execute
 
