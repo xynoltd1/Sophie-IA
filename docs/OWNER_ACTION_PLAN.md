@@ -746,17 +746,13 @@ VOICE_WEBHOOK_SECRET=<votre secret 3 de l'étape A5, type Secret>
 Et sur **votre ordinateur seulement**, dans `.env.local` (jamais sur Vercel) :
 
 ```
-SOPHIE_ORG_ID=<l'identifiant de votre organisation>
 VOICE_ASSISTANT_ID=<l'identifiant de l'assistant Vapi>
 ```
 
-Pour trouver `SOPHIE_ORG_ID` :
-
-**SQL EDITOR SUPABASE**
-
-```sql
-select id, name from public.organizations;
-```
+`SOPHIE_ORG_ID` n'existe plus depuis la 0.56.0, et ne doit pas être remise.
+Les huit outils sont partagés par toutes les entreprises (ADR-021) : leur
+adresse ne porte aucune organisation. Celle d'un appel vient du numéro
+**appelé**.
 
 **Déclarer les outils** Une fois `.env.local` rempli :
 

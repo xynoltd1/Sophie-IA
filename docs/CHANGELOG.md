@@ -3,6 +3,56 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.56.0] — 2026-12-09 — Les outils chez Vapi étaient vieux
+
+La configuration réelle de Vapi a été relue en entier pour la première fois.
+Elle ne correspondait pas au dépôt.
+
+### La vraie cause du refus de 10 h
+
+L'outil `check_availability` déclaré chez le fournisseur n'avait que **deux**
+paramètres : `date` et `duration_minutes`. Le dépôt en déclare quatre, dont
+`service` et `preferred_time`.
+
+Pendant deux jours, on a cru que le modèle désobéissait. **Le paramètre
+n'existait pas chez lui.** Il n'avait aucun moyen de transmettre l'heure
+demandée. Même chose pour le service, d'où les mauvaises durées et le
+« nous ne proposons pas de services pour les maux de dents ».
+
+La correction de la 0.55.0 — donner la liste complète des heures — reste utile
+et reste en place. Mais la cause était ailleurs.
+
+### Le `?org=` revenait tout seul
+
+Les huit outils portaient encore `?org=<une organisation>` dans leur adresse.
+Et le script `npm run vapi:tools` **le remettait à chaque exécution**, depuis
+une variable `SOPHIE_ORG_ID`.
+
+C'est le bogue du 7 décembre : chaque appel reçu sur le numéro du dentiste
+répondait avec les services d'un plombier. Le serveur s'en protège depuis la
+0.47.0, mais la source du paramètre, elle, n'avait pas été trouvée.
+
+`SOPHIE_ORG_ID` est supprimée. L'adresse des outils ne porte plus rien. Cinq
+tests gardent la porte fermée (ADR-060).
+
+### Ce qu'il faut retenir
+
+Une configuration externe non versionnée dérive, et sa dérive est invisible :
+le code et les tests étaient justes, c'est la copie chez le fournisseur qui
+était vieille.
+
+`npm run vapi:tools` sans `--apply` montre l'écart sans rien écrire. À lancer
+après chaque livraison qui touche aux outils.
+
+### Vérifié
+
+753 tests, 22 ignorés — typecheck, lint, audit et build verts.
+
+### Fait de ton côté aujourd'hui
+
+Le secret des webhooks a été changé, aux dix endroits de Vapi, dans Vercel et
+dans `.env.local`. L'ancien avait fui dans une conversation.
+
 ## [0.55.0] — 2026-12-09 — Zeli voit toutes les heures libres
 
 Trois fois en deux jours, Zeli a refusé une heure qui était libre. Le

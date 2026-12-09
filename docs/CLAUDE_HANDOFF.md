@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.55.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
+**Version** 0.56.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -1209,3 +1209,40 @@ n existe pas.
 Le prompt systeme envoye pendant un appel est la premiere ligne du tableau
 `messages` dans le journal Vapi. Ne jamais supposer que le prompt deploye est
 celui du depot : le lire.
+
+
+## Lecon de la 0.56.0 — la configuration chez le fournisseur derive en silence
+
+Le 9 decembre 2026, la configuration reelle de Vapi a ete relue en entier pour
+la premiere fois. Elle ne correspondait pas au depot.
+
+`check_availability` n avait que `date` et `duration_minutes` chez le
+fournisseur. Le depot declare aussi `service` et `preferred_time`.
+
+**C etait la cause du refus de 10 h.** Pendant deux jours, deux corrections
+ont ete ecrites pour mieux expliquer au modele qu il devait rappeler l outil
+avec `preferred_time`. Le parametre n existait pas chez lui.
+
+### Les deux reflexes a garder
+
+**1. Avant d accuser le modele de desobeir, verifier qu il pouvait obeir.**
+« En a-t-il les moyens ? » vient avant « comprend-il ? ».
+
+**2. Relire la configuration externe, pas seulement le code.** Le code et les
+tests etaient justes. Aucun test ne pouvait voir l ecart, parce qu aucun test
+ne regardait la.
+
+    npm run vapi:tools
+
+Sans `--apply`, il n ecrit RIEN : il montre l ecart entre le depot deploye et
+le fournisseur. A lancer apres chaque livraison qui touche aux outils.
+
+Et pour tout relire d un coup, depuis le PC de l utilisatrice :
+
+    $key = Read-Host "Cle Vapi"; $h = @{Authorization="Bearer $key"}; $o = [ordered]@{ assistants = (Invoke-RestMethod -Uri "https://api.vapi.ai/assistant" -Headers $h); numeros = (Invoke-RestMethod -Uri "https://api.vapi.ai/phone-number" -Headers $h); outils = (Invoke-RestMethod -Uri "https://api.vapi.ai/tool" -Headers $h) }; ($o | ConvertTo-Json -Depth 30) | Out-File "$env:USERPROFILE\Desktop\vapi-reglages.json" -Encoding utf8
+
+**ATTENTION** : ce fichier contient le secret des webhooks, range sous
+`headers."x-vapi-secret"`. Un masquage qui ne cherche que le mot « secret » ne
+le trouve PAS — l erreur a ete faite le 9 decembre, et le secret a du etre
+change aux dix endroits. Masquer `x-vapi-secret` explicitement, ou ne jamais
+sortir ce fichier de la machine.

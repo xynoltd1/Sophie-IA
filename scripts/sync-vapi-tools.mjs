@@ -28,7 +28,6 @@
  *   VOICE_API_KEY          clé privée du tableau de bord Vapi
  *   VOICE_WEBHOOK_SECRET   le même secret que dans Vercel
  *   NEXT_PUBLIC_APP_URL    https://zelicall.com
- *   SOPHIE_ORG_ID          identifiant de l'organisation
  *   VOICE_ASSISTANT_ID     facultatif : rattache les outils à cet assistant
  *
  * Aucune de ces valeurs n'est affichée par le script.
@@ -37,7 +36,7 @@
 const API = (process.env.VOICE_API_BASE_URL || "https://api.vapi.ai").replace(/\/$/, "");
 const APPLIQUER = process.argv.includes("--apply");
 
-const requis = ["VOICE_API_KEY", "VOICE_WEBHOOK_SECRET", "NEXT_PUBLIC_APP_URL", "SOPHIE_ORG_ID"];
+const requis = ["VOICE_API_KEY", "VOICE_WEBHOOK_SECRET", "NEXT_PUBLIC_APP_URL"];
 const manquantes = requis.filter((nom) => !process.env[nom]?.trim());
 
 if (manquantes.length > 0) {
@@ -49,10 +48,32 @@ if (manquantes.length > 0) {
 const CLE = process.env.VOICE_API_KEY.trim();
 const SECRET = process.env.VOICE_WEBHOOK_SECRET.trim();
 const BASE = process.env.NEXT_PUBLIC_APP_URL.trim().replace(/\/$/, "");
-const ORG = process.env.SOPHIE_ORG_ID.trim();
 const ASSISTANT = process.env.VOICE_ASSISTANT_ID?.trim() || null;
 
-const URL_OUTILS = `${BASE}/api/voice/tools?org=${ORG}`;
+/**
+ * L'adresse des outils ne porte AUCUNE organisation.
+ *
+ * Jusqu'au 9 décembre 2026, ce script écrivait `?org=<identifiant>` dans
+ * l'adresse des huit outils, à partir de `SOPHIE_ORG_ID`. C'était une erreur
+ * de conception, et elle a coûté une journée entière.
+ *
+ * Les huit outils sont PARTAGÉS par toutes les entreprises (ADR-021). Ce qui
+ * appartient à une entreprise, c'est son numéro de téléphone : il arrive dans
+ * la charge utile de chaque appel, et le serveur résout l'organisation à
+ * partir de lui. Mettre une organisation dans l'adresse des outils partagés,
+ * c'est envoyer les appels de tout le monde vers un seul compte.
+ *
+ * Le 7 décembre 2026, les huit outils portaient encore le `?org=` d'un essai
+ * au navigateur. Chaque appel reçu sur le numéro du dentiste répondait avec
+ * les services d'un plombier : « nous ne faisons pas de soins dentaires ».
+ * Personne n'a vu le paramètre pendant des heures, et ce script le remettait
+ * à chaque synchronisation.
+ *
+ * Les essais au navigateur n'en ont plus besoin non plus : depuis la 0.52.0
+ * ils passent par une session d'essai créée par le serveur (migration 0052),
+ * qui expire et qui ne désigne rien par elle-même.
+ */
+const URL_OUTILS = `${BASE}/api/voice/tools`;
 
 async function vapi(chemin, options = {}) {
   const reponse = await fetch(`${API}${chemin}`, {

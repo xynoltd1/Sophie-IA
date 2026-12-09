@@ -2220,3 +2220,56 @@ prompt est le seul rempart contre une réponse fausse, le rempart n'existe pas.
 Quand une consigne au modèle échoue **deux** fois, la troisième tentative ne
 doit pas être une meilleure consigne. Elle doit être un changement de
 conception qui rend l'erreur impossible.
+
+## ADR-060 — L'adresse des outils partagés ne porte jamais d'organisation
+
+**Date** : 2026-12-09 · **Statut** : accepté
+
+### Le problème
+
+Le 9 décembre 2026, la configuration réelle de Vapi a été relue en entier pour
+la première fois. Deux écarts avec le dépôt, invisibles jusque-là :
+
+**1. L'outil `check_availability` n'avait que deux paramètres** chez le
+fournisseur : `date` et `duration_minutes`. Le dépôt en déclare quatre :
+`date`, `service`, `duration_minutes`, `preferred_time`.
+
+C'est la cause exacte du refus de 10 h (ADR-059). Pendant deux jours, on a
+cru que le modèle désobéissait à la consigne « rappelle l'outil avec
+`preferred_time` ». **Le paramètre n'existait pas chez lui.** Il n'avait aucun
+moyen d'obéir. Même chose pour `service`, d'où les mauvaises durées et le
+« nous ne proposons pas de services pour les maux de dents ».
+
+**2. Les huit outils portaient encore `?org=<une organisation>`** dans leur
+adresse — et le script de synchronisation le remettait à chaque exécution,
+depuis `SOPHIE_ORG_ID`.
+
+### La décision
+
+**`SOPHIE_ORG_ID` est supprimée.** L'adresse des outils est
+`${BASE}/api/voice/tools`, sans paramètre.
+
+Les huit outils sont partagés par toutes les entreprises (ADR-021). Ce qui
+appartient à une entreprise, c'est son numéro de téléphone : il arrive dans la
+charge utile de chaque appel. Mettre une organisation dans l'adresse d'outils
+partagés envoie les appels de **tout le monde** vers un seul compte.
+
+Les essais au navigateur n'en ont plus besoin : depuis la 0.52.0 ils passent
+par une session créée par le serveur, qui expire (migration 0052).
+
+### Les deux leçons
+
+**1. Une configuration externe non versionnée dérive, et sa dérive est
+invisible.** Le code et les tests étaient justes ; c'est la copie chez le
+fournisseur qui était vieille. Aucun test ne pouvait le voir, parce qu'aucun
+test ne regardait là.
+
+La seule défense est de relire la configuration réelle et de la comparer au
+dépôt, comme on relit un journal d'appel. `npm run vapi:tools` sans `--apply`
+le fait : il montre l'écart sans rien écrire. **À lancer après chaque
+livraison qui touche aux outils.**
+
+**2. Avant d'accuser le modèle de désobéir, vérifier qu'il pouvait obéir.**
+Deux corrections ont été écrites pour mieux expliquer une consigne à un modèle
+qui n'avait pas le paramètre nécessaire. La question « en a-t-il les moyens ? »
+vient avant la question « comprend-il ? ».
