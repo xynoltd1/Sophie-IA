@@ -23,7 +23,13 @@ jetable, et ne contient que des données inventées.
 - la jointure contact utilisée par les écrans trouve ses colonnes ;
 - la numérotation s'exécute avec le rôle serveur et respecte la contrainte
   `quotes_reference_coherente` ;
-- une autre entreprise ne voit pas le devis.
+- une autre entreprise ne voit pas le devis ;
+- le compteur d'appels d'outil va de 1 à 7 sans sauter, et `anon` ne peut pas
+  y toucher (parcours 06) ;
+- `contexte_appel` et `prepare_agenda` rendent le bon contexte en une requête,
+  le numéro APPELÉ prime toujours sur l'appel enregistré, une organisation
+  réelle n'est jamais marquée essai, et les deux fonctions sont refusées à
+  `anon` comme à `authenticated` (parcours 07).
 
 ## Quand l'étendre
 

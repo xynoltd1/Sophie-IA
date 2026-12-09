@@ -28,7 +28,7 @@ describe("sorties d'erreur des outils", () => {
   );
 
   it("dit au modele d'arreter quand l'agenda n'est pas verifiable", () => {
-    const indegradable = bloc.slice(bloc.indexOf("is_fresh"));
+    const indegradable = bloc.slice(bloc.indexOf("agenda_frais"));
     expect(indegradable).toMatch(/N'appelle plus check_availability/);
   });
 
@@ -45,7 +45,10 @@ describe("sorties d'erreur des outils", () => {
   it("propose toujours une action de repli concrete", () => {
     // Un message qui dit seulement « ca ne marche pas » laisse le modele
     // improviser, et il improvise en reessayant.
-    const indegradable = bloc.slice(bloc.indexOf("is_fresh"), bloc.indexOf("const duree"));
+    const indegradable = bloc.slice(
+      bloc.indexOf("agenda_frais"),
+      bloc.indexOf("const serviceDemande"),
+    );
     expect(indegradable).toMatch(/create_lead/);
   });
 });

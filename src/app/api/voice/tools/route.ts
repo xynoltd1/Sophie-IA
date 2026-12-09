@@ -76,13 +76,13 @@ export async function POST(request: NextRequest) {
     return new NextResponse("charge utile non reconnue", { status: 400 });
   }
 
-  const organizationId = await resolveOrganization(
+  const contexte = await contexteDeLAppel(
     rawBody,
     appel.providerCallId,
     request.nextUrl,
   );
 
-  if (!organizationId) {
+  if (!contexte) {
     return NextResponse.json(
       provider.formatToolResponse([
         {
@@ -109,36 +109,17 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
 
-  // Les deux lectures sont independantes : les attendre l une apres l autre
-  // ajoutait un aller-retour vers la base a CHAQUE appel d outil, pendant que
-  // l appelant attend en silence. Le serveur est a Francfort, la base en
-  // Irlande : un aller-retour inutile coute environ un dixieme de seconde,
-  // et il y en avait un par outil.
-  //
-  // L'appel tel que NOUS l'avons enregistré : le numéro de l'appelant vient du
-  // réseau téléphonique, jamais de ce que le modèle a cru entendre. C'est la
-  // seule donnée de la conversation qu'on ne peut pas mal comprendre.
-  const [{ data: estTest }, { data: appelEnregistre }] = await Promise.all([
-    admin.rpc("call_is_test", {
-      org_id: organizationId,
-      requested_test: true,
-    }),
-    admin
-      .from("calls")
-      .select("id, from_e164")
-      .eq("provider_call_id", appel.providerCallId)
-      .maybeSingle(),
-  ]);
-
   try {
     const resultat = await outil.handler(appel.arguments, {
-      organizationId,
+      organizationId: contexte.organizationId,
       providerCallId: appel.providerCallId,
       // ADR-019 : un appel n'est un test que dans une organisation d'essai.
-      isTest: Boolean(estTest),
-      callerNumber:
-        (appelEnregistre?.from_e164 as string | null) ?? callerNumber(rawBody),
-      callId: (appelEnregistre?.id as string | null) ?? null,
+      isTest: contexte.isTest,
+      // Le numéro de l'appelant vient du réseau téléphonique, jamais de ce que
+      // le modèle a cru entendre. C'est la seule donnée de la conversation
+      // qu'on ne peut pas mal comprendre.
+      callerNumber: contexte.callerNumber ?? callerNumber(rawBody),
+      callId: contexte.callId,
     });
 
     // L'historique part APRES la reponse. Personne n attend cette ecriture :
@@ -150,7 +131,7 @@ export async function POST(request: NextRequest) {
     // serait perdue, et l historique mentirait par omission.
     after(async () => {
       const { error } = await admin.from("activities").insert({
-        organization_id: organizationId,
+        organization_id: contexte.organizationId,
         actor_kind: "SOPHIE",
         type: "SOPHIE_TOOL_CALLED",
         subject_type: "call",
@@ -192,6 +173,98 @@ export async function POST(request: NextRequest) {
   }
 }
 
+interface ContexteAppel {
+  organizationId: string;
+  isTest: boolean;
+  callId: string | null;
+  callerNumber: string | null;
+}
+
+/**
+ * Le contexte de l'appel en UN SEUL aller-retour vers la base.
+ *
+ * Mesure du 8 décembre 2026, sur un vrai appel téléphonique : `check_availability`
+ * prenait 1,9 seconde, et `identify_caller` 1,46 seconde. Aucune requête n'était
+ * lente ; c'était leur nombre. Chaque outil enchaînait sept allers-retours, et
+ * l'appelant entendait le silence pendant tout ce temps.
+ *
+ * Trois lectures en formaient le début : l'organisation du numéro appelé, le mode
+ * essai, puis l'appel enregistré. Elles portaient sur des tables voisines. La
+ * migration 0053 les réunit en une seule fonction SQL.
+ *
+ * Aucune règle ne change. Le numéro APPELÉ reste la source de référence, l'appel
+ * déjà ouvert vient après, et le modèle ne décide toujours pas chez qui il
+ * travaille (ADR-021). Les recours plus rares — session d'essai, `?org=`,
+ * métadonnées — restent dans `resolveOrganization`, qui n'est pas touchée : ils
+ * ne servent qu'aux essais au navigateur, où une centaine de millisecondes de
+ * plus n'a aucune importance.
+ */
+async function contexteDeLAppel(
+  rawBody: string,
+  providerCallId: string,
+  requestUrl: URL,
+): Promise<ContexteAppel | null> {
+  let payload: VapiContext = {};
+  try {
+    payload = JSON.parse(rawBody) as VapiContext;
+  } catch {
+    /* charge utile illisible : les recours ci-dessous restent disponibles */
+  }
+
+  const admin = createAdminClient();
+
+  const { data: rapide } = await admin.rpc("contexte_appel", {
+    p_numero_appele: calledNumber(payload),
+    p_provider_call_id: providerCallId || null,
+  });
+
+  const ligne = Array.isArray(rapide) ? rapide[0] : rapide;
+  if (ligne?.organization_id) {
+    return {
+      organizationId: ligne.organization_id as string,
+      isTest: Boolean(ligne.is_test),
+      callId: (ligne.call_id as string | null) ?? null,
+      callerNumber: (ligne.from_e164 as string | null) ?? null,
+    };
+  }
+
+  // Le chemin rapide a déjà épuisé le numéro appelé et l'appel enregistré :
+  // les redemander coûterait un aller-retour pour rien.
+  const organizationId = await resolveOrganization(
+    rawBody,
+    providerCallId,
+    requestUrl,
+    { sauterNumeroEtAppel: true },
+  );
+
+  if (!organizationId) return null;
+
+  // Ces recours ne portent ni le mode essai ni l'appel enregistré. Les deux
+  // lectures sont indépendantes, donc simultanées.
+  const [{ data: org }, { data: appelEnregistre }] = await Promise.all([
+    admin
+      .from("organizations")
+      .select("is_test_organization")
+      .eq("id", organizationId)
+      .maybeSingle(),
+    providerCallId
+      ? admin
+          .from("calls")
+          .select("id, from_e164")
+          .eq("provider_call_id", providerCallId)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+
+  return {
+    organizationId,
+    // ADR-019 : un appel n'est un test que dans une organisation d'essai.
+    isTest: Boolean(org?.is_test_organization),
+    callId: (appelEnregistre?.id as string | null) ?? null,
+    callerNumber: (appelEnregistre?.from_e164 as string | null) ?? null,
+  };
+}
+
 /**
  * Retrouve l'organisation concernée.
  *
@@ -220,6 +293,7 @@ async function resolveOrganization(
   rawBody: string,
   providerCallId: string,
   requestUrl: URL,
+  options: { sauterNumeroEtAppel?: boolean } = {},
 ): Promise<string | null> {
   let payload: VapiContext = {};
   try {
@@ -231,7 +305,7 @@ async function resolveOrganization(
   const admin = createAdminClient();
 
   // 1. Le numéro appelé.
-  const numeroAppele = calledNumber(payload);
+  const numeroAppele = options.sauterNumeroEtAppel ? null : calledNumber(payload);
   if (numeroAppele) {
     const { data } = await admin.rpc("organization_for_number", {
       numero: numeroAppele,
@@ -241,7 +315,7 @@ async function resolveOrganization(
   }
 
   // 2. L'appel déjà ouvert chez nous.
-  if (providerCallId) {
+  if (providerCallId && !options.sauterNumeroEtAppel) {
     const { data } = await admin
       .from("calls")
       .select("organization_id")

@@ -57,7 +57,7 @@ describe("boucle d appels d outil", () => {
 
   it("et il dit quoi faire a la place, au lieu de laisser le modele seul", () => {
     // Un refus sans issue relancerait la boucle sous une autre forme.
-    const bloc = OUTILS.slice(OUTILS.indexOf("TOURS_MAX_AGENDA)"));
+    const bloc = OUTILS.slice(OUTILS.indexOf("prep.tours > TOURS_MAX_AGENDA"));
     expect(bloc.slice(0, 700)).toContain("create_lead");
     expect(bloc.slice(0, 700)).toContain("le professionnel le rappellera");
   });

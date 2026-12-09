@@ -85,9 +85,17 @@ describe("duree du rendez-vous selon le service", () => {
 
   it("c est le serveur qui lit la duree, pas le modele qui la devine", () => {
     // Le modele ne calcule jamais une verite metier (section 62).
+    //
+    // Depuis la 0.54.0 la liste des services arrive dans la meme requete que
+    // le fuseau et l etat de l agenda (migration 0054) : un aller-retour de
+    // moins, donc moins de silence au telephone. Ce qui compte n a pas
+    // change — c est la base qui donne la duree, jamais le modele.
     const bloc = OUTILS.slice(OUTILS.indexOf("const serviceDemande"));
-    expect(bloc.slice(0, 900)).toContain('.from("services")');
+    expect(bloc.slice(0, 900)).toContain("prep.services");
     expect(bloc.slice(0, 900)).toContain("duration_minutes");
+    // Et la duree envoyee a l agenda ne vient jamais telle quelle du modele
+    // quand un service a ete reconnu.
+    expect(bloc.slice(0, 900)).toContain("serviceRetenu = String(trouve.name)");
   });
 
   it("les accents et les majuscules n empechent pas de trouver le service", () => {

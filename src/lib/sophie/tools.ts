@@ -11,6 +11,16 @@ import "server-only";
 const TOURS_MAX_AGENDA = 4;
 
 /**
+ * Combien de temps on accepte de faire attendre un appelant pour Google.
+ *
+ * Le defaut de `ensureCalendarFresh` est de six secondes. C est raisonnable
+ * pour un ecran, pas au telephone : six secondes de silence font raccrocher.
+ * Ce budget ne sert que de filet, la synchronisation principale partant au
+ * debut de l appel pendant la phrase d accueil (0.39.0).
+ */
+const BUDGET_SYNCHRO_PENDANT_APPEL_MS = 1_200;
+
+/**
  * Deux noms de service rapprochés sans se soucier des accents ni des
  * majuscules.
  *
@@ -175,46 +185,98 @@ const checkAvailability: ZeliToolType = {
 
     const admin = createAdminClient();
 
-    // Fraîcheur de l'agenda AVANT de proposer quoi que ce soit.
+    // TOUT ce qu'il faut savoir avant de consulter l'agenda, en UN aller-retour.
     //
-    // On tente d'abord une synchronisation : la tâche planifiee ne tourne
-    // qu'une fois par jour (ADR-024), elle ne suffit pas a garantir la
-    // fraîcheur pendant un appel. Si Google ne répond pas assez vite, on
-    // n'insiste pas et la regle ci-dessous s'applique.
+    // Mesure du 8 décembre 2026, sur un vrai appel téléphonique : cet outil
+    // prenait 1,9 seconde, et l'appelant entendait le silence. Aucune requête
+    // n'était lente — il y en avait sept, l'une après l'autre. Le fuseau,
+    // l'état de l'agenda, les services et le compteur de boucle ne dépendent
+    // pas l'un de l'autre : la migration 0054 les rend ensemble.
+    const { data: prepBrut, error: prepErreur } = await admin.rpc(
+      "prepare_agenda",
+      {
+        p_org: context.organizationId,
+        p_call_id: context.callId,
+        p_tool: "check_availability",
+      },
+    );
+
+    const prep = (Array.isArray(prepBrut) ? prepBrut[0] : prepBrut) as
+      | {
+          fuseau: string | null;
+          agenda_connecte: boolean | null;
+          agenda_frais: boolean | null;
+          tours: number | null;
+          services: { name: string; duration_minutes: number }[] | null;
+        }
+      | null
+      | undefined;
+
+    if (prepErreur || !prep) {
+      return {
+        error:
+          "Impossible de consulter l'agenda. N'appelle plus check_availability pendant " +
+          "cet appel. Prends les coordonnées du client avec save_caller_details, " +
+          "enregistre sa demande avec create_lead, et dis-lui que le professionnel " +
+          "le rappellera.",
+      };
+    }
+
+    const timezone = prep.fuseau ?? "Europe/Brussels";
+
+    // Garde-fou contre la boucle, vérifié AVANT tout le reste.
     //
-    // Le fuseau se lit EN MEME TEMPS : il ne depend pas de l agenda, et
-    // l attendre avant allongeait d un aller-retour le silence entendu par
-    // l appelant. Depuis la 0.39.0, la synchronisation part des le debut de
-    // l appel (route assistant), donc elle trouve le plus souvent un agenda
-    // deja a jour et rend la main tout de suite.
-    const [{ data: org }] = await Promise.all([
-      admin
-        .from("organizations")
-        .select("timezone")
-        .eq("id", context.organizationId)
-        .maybeSingle(),
-      ensureCalendarFresh(context.organizationId),
-    ]);
-
-    const timezone = (org?.timezone as string | undefined) ?? "Europe/Brussels";
-
-    const { data: etatBrut } = await admin.rpc("calendar_sync_state", {
-      org_id: context.organizationId,
-    });
-    const etat = Array.isArray(etatBrut) ? etatBrut[0] : etatBrut;
-
-    if (etat?.connected && !etat?.is_fresh) {
-      // La consigne d'ARRÊTER compte autant que le message lui-même. Sans elle,
-      // le modèle relance l'outil en boucle — observé 61 fois sur un seul appel :
-      // il reçoit une réponse inutilisable et réessaie, ce qui allonge l'appel,
-      // brûle des crédits et donne au client l'impression d'une machine bloquée.
+    // Vu le 7 decembre 2026 : sept appels d affilee en quatorze secondes, et
+    // « Je consulte l agenda. Un instant. » dit sept fois a l appelant. Le
+    // modele recevait la meme reponse et rappelait.
+    //
+    // Le compteur est tenu par la base (migrations 0050 et 0054), pas par le
+    // modele : une boucle coute de l argent a chaque tour, et l IA n est
+    // jamais le verrou (section 20).
+    if (
+      typeof prep.tours === "number" &&
+      prep.tours > TOURS_MAX_AGENDA
+    ) {
       return {
         result:
-          "Les disponibilités ne sont pas vérifiables en ce moment. " +
-          "N'appelle plus check_availability pendant cet appel. Demande au client " +
-          "quels jours et quelles heures l'arrangeraient, enregistre sa demande avec " +
-          "create_lead, et dis-lui que le professionnel le rappellera pour confirmer.",
+          "Vous avez déjà consulté l'agenda plusieurs fois pendant cet appel. " +
+          "N'appelez plus check_availability. Demandez au client quels jours et " +
+          "quelles heures l'arrangeraient, enregistrez sa demande avec create_lead, " +
+          "et dites-lui que le professionnel le rappellera pour fixer l'heure.",
       };
+    }
+
+    // Fraîcheur de l'agenda AVANT de proposer quoi que ce soit.
+    //
+    // Google ne doit JAMAIS faire attendre un appelant. Jusqu'à la 0.54.0,
+    // cet outil appelait `ensureCalendarFresh` sans limite utile : le délai
+    // par défaut était de six secondes, et six secondes de silence au
+    // téléphone font raccrocher.
+    //
+    // Désormais la fraîcheur est déjà connue — elle vient de la requête
+    // ci-dessus, sans aller-retour supplémentaire. On ne touche à Google que
+    // si l'agenda est réellement périmé, et avec un budget court. La
+    // synchronisation principale part au début de l'appel (route assistant,
+    // 0.39.0), pendant que la phrase d'accueil se joue ; ceci n'est que le
+    // filet.
+    if (prep.agenda_connecte && !prep.agenda_frais) {
+      const rattrapage = await ensureCalendarFresh(context.organizationId, {
+        timeoutMs: BUDGET_SYNCHRO_PENDANT_APPEL_MS,
+      });
+
+      if (rattrapage.reason !== "SYNCED" && rattrapage.reason !== "FRESH") {
+        // La consigne d'ARRÊTER compte autant que le message lui-même. Sans elle,
+        // le modèle relance l'outil en boucle — observé 61 fois sur un seul appel :
+        // il reçoit une réponse inutilisable et réessaie, ce qui allonge l'appel,
+        // brûle des crédits et donne au client l'impression d'une machine bloquée.
+        return {
+          result:
+            "Les disponibilités ne sont pas vérifiables en ce moment. " +
+            "N'appelle plus check_availability pendant cet appel. Demande au client " +
+            "quels jours et quelles heures l'arrangeraient, enregistre sa demande avec " +
+            "create_lead, et dis-lui que le professionnel le rappellera pour confirmer.",
+        };
+      }
     }
 
     // La durée vient du SERVICE demandé, et c'est le serveur qui la lit.
@@ -227,6 +289,10 @@ const checkAvailability: ZeliToolType = {
     // La durée n'est pas demandée au modèle : il la devinerait. Il nomme le
     // service, le serveur lit la durée en base. Le modèle ne calcule jamais
     // une vérité métier (section 62).
+    //
+    // La correspondance reste ici, en TypeScript, et n'est pas descendue en
+    // SQL avec le reste : la recopier créerait deux règles qui divergent le
+    // jour où l'une change. La base rend les faits, le serveur rapproche.
     const serviceDemande = texte(args, "service");
     let duree =
       typeof args.duration_minutes === "number" && args.duration_minutes > 0
@@ -235,48 +301,19 @@ const checkAvailability: ZeliToolType = {
     let serviceRetenu: string | null = null;
 
     if (serviceDemande) {
-      const { data: services } = await admin
-        .from("services")
-        .select("name, duration_minutes")
-        .eq("organization_id", context.organizationId)
-        .eq("is_active", true);
+      const services = prep.services ?? [];
 
-      const trouve = (services ?? []).find(
-        (s) => comparable(String(s.name)) === comparable(serviceDemande),
-      ) ??
-        (services ?? []).find((s) =>
+      const trouve =
+        services.find(
+          (s) => comparable(String(s.name)) === comparable(serviceDemande),
+        ) ??
+        services.find((s) =>
           comparable(String(s.name)).includes(comparable(serviceDemande)),
         );
 
       if (trouve?.duration_minutes) {
         duree = Math.min(Math.round(Number(trouve.duration_minutes)), 480);
         serviceRetenu = String(trouve.name);
-      }
-    }
-
-    // Garde-fou contre la boucle.
-    //
-    // Vu le 7 decembre 2026 : sept appels d affilee en quatorze secondes, et
-    // « Je consulte l agenda. Un instant. » dit sept fois a l appelant. Le
-    // modele recevait la meme reponse et rappelait.
-    //
-    // Le compteur est tenu par la base (migration 0050), pas par le modele :
-    // une boucle coute de l argent a chaque tour, et l IA n est jamais le
-    // verrou (section 20).
-    if (context.callId) {
-      const { data: tours } = await admin.rpc("compter_appel_outil", {
-        p_call_id: context.callId,
-        p_tool: "check_availability",
-      });
-
-      if (typeof tours === "number" && tours > TOURS_MAX_AGENDA) {
-        return {
-          result:
-            "Vous avez déjà consulté l'agenda plusieurs fois pendant cet appel. " +
-            "N'appelez plus check_availability. Demandez au client quels jours et " +
-            "quelles heures l'arrangeraient, enregistrez sa demande avec create_lead, " +
-            "et dites-lui que le professionnel le rappellera pour fixer l'heure.",
-        };
       }
     }
 

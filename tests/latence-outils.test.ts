@@ -17,6 +17,12 @@ import { describe, expect, it } from "vitest";
  *    l autre, alors qu ils sont independants.
  * 2. L ecriture dans l historique etait attendue AVANT la reponse, alors que
  *    personne ne l attend : ni le modele, ni l appelant.
+ *
+ * Et le vrai defaut, trouve le 8 decembre 2026 en mesurant un appel reel :
+ * les paralleliser ne suffisait pas, il y en avait SEPT. Les migrations 0053
+ * et 0054 les ramenent a trois. Le compte exact est verifie en EXECUTANT le
+ * code, dans tests/agenda-un-seul-aller-retour.test.ts ; ce fichier-ci ne
+ * garde que les regles de structure.
  */
 const ROUTE = readFileSync("src/app/api/voice/tools/route.ts", "utf8");
 
@@ -39,14 +45,33 @@ describe("l agenda se rafraichit au debut de l appel", () => {
   it("deplacer n est pas supprimer : l outil verifie toujours", () => {
     // Sinon un creneau pourrait etre propose sur une information ancienne,
     // ce que la section 19 interdit.
-    expect(OUTILS).toContain("ensureCalendarFresh(context.organizationId)");
+    expect(OUTILS).toContain("prep.agenda_connecte && !prep.agenda_frais");
+    expect(OUTILS).toContain("ensureCalendarFresh(context.organizationId, {");
   });
 
-  it("le fuseau et l agenda sont lus ensemble", () => {
-    const bloc = OUTILS.slice(OUTILS.indexOf("const [{ data: org }] = await Promise.all(["));
-    const parallele = bloc.slice(0, bloc.indexOf("]);"));
-    expect(parallele).toContain('.select("timezone")');
-    expect(parallele).toContain("ensureCalendarFresh");
+  it("Google n a jamais plus de deux secondes pour repondre", () => {
+    // Le defaut de `ensureCalendarFresh` est de six secondes. Au telephone,
+    // six secondes de silence font raccrocher.
+    const ligne = OUTILS.match(
+      /const BUDGET_SYNCHRO_PENDANT_APPEL_MS = ([\d_]+)/,
+    );
+    expect(ligne).not.toBeNull();
+    expect(Number(ligne![1]!.replace(/_/g, ""))).toBeLessThanOrEqual(2_000);
+    expect(OUTILS).toContain("timeoutMs: BUDGET_SYNCHRO_PENDANT_APPEL_MS");
+  });
+
+  it("le fuseau, l agenda, les services et le compteur arrivent ensemble", () => {
+    // Quatre lectures qui ne dependent pas l une de l autre : une seule
+    // requete (migration 0054). Les anciennes ne doivent plus etre dans le
+    // chemin de l outil.
+    expect(OUTILS).toContain('await admin.rpc(\n      "prepare_agenda"');
+    const bloc = OUTILS.slice(
+      OUTILS.indexOf('name: "check_availability"'),
+      OUTILS.indexOf('const getBusinessInformation'),
+    );
+    expect(bloc).not.toContain("calendar_sync_state");
+    expect(bloc).not.toContain('.from("services")');
+    expect(bloc).not.toContain('.select("timezone")');
   });
 
   it("un prechauffage rate est signale, pas avale", () => {
@@ -56,12 +81,24 @@ describe("l agenda se rafraichit au debut de l appel", () => {
 });
 
 describe("latence du chemin des outils", () => {
-  it("les deux lectures independantes partent ensemble", () => {
-    expect(CODE).toContain("await Promise.all([");
-    const bloc = CODE.slice(CODE.indexOf("await Promise.all(["));
-    const parallele = bloc.slice(0, bloc.indexOf("]);"));
-    expect(parallele).toContain("call_is_test");
-    expect(parallele).toContain('.from("calls")');
+  it("le contexte de l appel tient en un seul aller-retour", () => {
+    // Organisation, mode essai, identifiant d appel et numero appelant : une
+    // seule requete (migration 0053). Les trois lectures d avant ne doivent
+    // plus etre dans le chemin rapide.
+    const rapide = CODE.slice(
+      CODE.indexOf("async function contexteDeLAppel"),
+      CODE.indexOf("async function resolveOrganization"),
+    );
+    expect(rapide).toContain('admin.rpc("contexte_appel"');
+    expect(rapide).not.toContain("call_is_test");
+    expect(rapide).not.toContain("organization_for_number");
+  });
+
+  it("les recours lents ne servent qu aux essais au navigateur", () => {
+    // `?org=`, session d essai et metadonnees n arrivent jamais sur un vrai
+    // appel telephonique : le numero appele repond toujours (ADR-021). Les
+    // redemander couterait un aller-retour pour rien.
+    expect(CODE).toContain("sauterNumeroEtAppel: true");
   });
 
   it("l historique s ecrit apres la reponse, pas avant", () => {

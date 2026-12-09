@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.53.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-03**
+**Version** 0.54.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -198,7 +198,7 @@ appel **ne passe jamais par Vercel** : notre application n'expose que des outils
 appelés pendant la conversation (ADR-002) — c'est la contrainte la plus structurante du
 projet, et le premier critère de choix du fournisseur de voix.
 
-## Migrations — cinquante-deux
+## Migrations — cinquante-quatre
 
 ```
 0001_extensions_and_helpers      extensions, set_updated_at, normalize_phone, slugify
@@ -311,6 +311,61 @@ projet, et le premier critère de choix du fournisseur de voix.
                                  et quote_lines pour authenticated. La 0039
                                  avait cree les tables et leurs politiques en
                                  oubliant les droits.
+
+0041_droits_fonctions            GRANT EXECUTE pour le role serveur sur les
+                                 fonctions qu il appelle. Le troisieme verrou :
+                                 une policy ne sert a rien si la fonction ne
+                                 peut pas etre appelee.
+
+0045_activite_sans_essais        activite_zeli() en security INVOKER : les
+                                 appels d essai ne gonflent plus les chiffres.
+
+0046_droits_fonctions_anon       boucle sur pg_proc : revoque PUBLIC **et**
+                                 anon **et** authenticated, puis re-accorde au
+                                 role serveur, et fixe search_path. Lecon : un
+                                 droit se revoque DEUX fois — revoquer a PUBLIC
+                                 ne retire pas un GRANT fait directement a un
+                                 role.
+
+0047_declencheurs_sans_droits    les huit fonctions de declencheur, filtrees
+                                 sur prorettype = 'trigger'. PostgreSQL ne
+                                 verifie pas EXECUTE pour un declencheur :
+                                 prouve sur une vraie base.
+
+0048_mode_essai_visible          une organisation d essai compte ses propres
+                                 appels d essai, sinon son tableau de bord
+                                 reste vide alors qu elle teste.
+
+0049_rdv_a_valider_depasses      dashboard_counts ne compte plus un rendez-vous
+                                 a valider dont l heure est passee : le compteur
+                                 menait a un agenda vide.
+
+0050_boucle_outils               call_tool_counters + compter_appel_outil().
+                                 Le compteur est tenu par la base, pas par le
+                                 modele : une boucle coute de l argent a chaque
+                                 tour.
+
+0051_nom_du_professionnel        business_profiles.professional_label, pour que
+                                 Zeli dise « le docteur Dupont » et non « le
+                                 professionnel ». drop + recreate de
+                                 sophie_runtime_for_number, donc re-GRANT dans
+                                 la meme migration.
+
+0052_sessions_essai              voice_test_sessions + organisation_de_l_essai().
+                                 Un essai au navigateur n a pas de numero
+                                 appele : l identifiant est cree par le serveur
+                                 et expire.
+
+0053_contexte_appel              organisation, mode essai, identifiant d appel
+                                 et numero appelant en UN aller-retour.
+                                 Remplace organization_for_number +
+                                 call_is_test + select calls dans la route des
+                                 outils. Le numero APPELE prime toujours.
+
+0054_prepare_agenda              fuseau, etat de l agenda, services avec leur
+                                 duree et compteur de boucle en UN
+                                 aller-retour. check_availability passe de sept
+                                 allers-retours a deux (ADR-058).
 
 **0033 à 0040 : appliquer celles qui manquent.** Les écrans qui en dépendent
 — statistiques, consommation, SEO, intégrations, référencement page par page, envoi
@@ -487,8 +542,8 @@ transcripteurs, monter la préproduction.
 
     bash scripts/base-locale.sh
 
-Monte un PostgreSQL 16 jetable, applique les 42 migrations, joue un parcours
-complet avec les vrais roles. **Aucune cle, aucun acces a Supabase.**
+Monte un PostgreSQL 16 jetable, applique les 54 migrations, joue sept parcours
+complets avec les vrais roles. **Aucune cle, aucun acces a Supabase.**
 
 **A lancer avant de declarer une phase terminee.** Les tests lisent du texte ;
 seule cette base execute. Elle a trouve en une minute deux defauts que 500
@@ -1060,3 +1115,58 @@ demander, pas de la choisir.
 8. Annoncer l'état de maturité.
 9. Proposer le message de commit.
 10. **Attendre la validation avant la phase suivante.**
+
+## Lecon de la 0.54.0 — un test qui lit le code ne mesure rien
+
+Zeli attendait avant de repondre. Pendant des jours, la question est restee
+« c est Vapi ou c est nous ? », et personne ne pouvait trancher parce que
+personne n avait de chiffre.
+
+Le chiffre existait. Il etait dans le journal de Vapi, dans le tableau
+`messages` de chaque appel : chaque ligne porte `time` et `endTime`. La
+difference entre la fin d une ligne et le debut de la suivante EST le silence
+entendu au telephone.
+
+Un appel reel du 8 decembre 2026 a donne ceci :
+
+    blanc avant un outil ............ 1,56 · 1,99 · 2,01 s   -> Vapi
+    blanc sans aucun outil .......... 2,24 · 2,48 s          -> Vapi seul
+    duree de notre serveur .......... 0,85 · 1,46 · 1,76 · 1,86 · 1,95 s
+
+**Les deux cotes etaient en cause, et pas a egalite.** Un blanc de deux
+secondes sans aucun appel d outil prouve que notre code n est meme pas
+contacte : ce silence-la n est pas reductible depuis ce depot.
+
+### Ce qui etait de notre faute
+
+Sept allers-retours vers la base pour un seul `check_availability`. Aucune
+requete lente — leur nombre. Corrige par les migrations 0053 et 0054 :
+sept deviennent trois.
+
+Et un client Supabase reconstruit **trois fois par requete**, parce que
+`createAdminClient()` etait appele dans la route, dans la resolution
+d organisation et dans l outil. Il est desormais garde.
+
+### Ce qu il faut retenir pour la suite
+
+**1. Pour une lenteur, mesurer avant de corriger.** Le journal Vapi suffit :
+
+    $key = Read-Host "Cle Vapi"; Invoke-RestMethod -Uri "https://api.vapi.ai/call?limit=1" -Headers @{Authorization="Bearer $key"} | ConvertTo-Json -Depth 25 | Out-File "$env:USERPROFILE\Desktop\appel.json" -Encoding utf8
+
+Le fichier contient la conversation et les horaires, et aucune cle.
+
+**2. Un test qui cherche des mots dans un fichier source ne mesure rien.**
+`tests/latence-outils.test.ts` verifiait la presence d un `Promise.all`. Il
+etait vert pendant que l outil prenait 1,95 seconde, parce que paralleliser
+deux lectures sur sept ne change presque rien.
+
+`tests/agenda-un-seul-aller-retour.test.ts` fait l inverse : il remplace le
+client Supabase par un faux qui **compte**, execute l outil, et affirme le
+nombre. Ajouter une lecture dans le chemin le fait tomber. C est le modele a
+suivre pour toute regle qui porte sur un nombre.
+
+**3. Ne jamais faire attendre un appelant pour un service externe.**
+`ensureCalendarFresh` avait un delai par defaut de six secondes, herite d un
+usage a l ecran. Au telephone, six secondes font raccrocher. Tout appel
+externe place dans le chemin d un outil vocal doit porter son propre budget,
+court et explicite — ici `BUDGET_SYNCHRO_PENDANT_APPEL_MS`.

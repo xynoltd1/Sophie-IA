@@ -2104,3 +2104,67 @@ La recopie reste un acte volontaire de la proprietaire.
 deploiement rate changerait alors ce que Zeli dit a de vrais clients.
 
 ---
+
+## ADR-058 — Google ne fait jamais attendre un appelant
+
+**Date** : 2026-12-09 · **Statut** : accepté
+
+### Le problème
+
+Mesure d'un vrai appel téléphonique du 8 décembre 2026 (journal Vapi, appel
+`01a254e5-d8fa-7001-b271-df32ce8540cd`) :
+
+| Outil | Temps de notre serveur |
+|---|---|
+| `identify_caller` | 1,46 s |
+| `get_business_information` | 0,85 s |
+| `check_availability` | 1,95 s · 1,76 s · 1,86 s |
+
+Pendant ces secondes, l'appelant entend le silence.
+
+Aucune requête n'était lente. C'était leur **nombre** : un seul
+`check_availability` enchaînait sept allers-retours vers la base, l'un après
+l'autre. Le serveur est loin de la base — environ 270 ms par aller-retour, et
+sept fois 270 ms font les 1,9 seconde mesurées.
+
+S'y ajoutait un risque plus grave. `check_availability` appelait
+`ensureCalendarFresh` sans délai utile : le défaut était de **six secondes**.
+Un agenda périmé pouvait donc produire six secondes de silence au téléphone.
+
+### La décision
+
+**Trois règles.**
+
+1. **Les lectures qui ne dépendent pas l'une de l'autre se font en une seule
+   requête.** Migration 0053 (`contexte_appel`) pour l'organisation, le mode
+   essai et l'appel enregistré. Migration 0054 (`prepare_agenda`) pour le
+   fuseau, l'état de l'agenda, les services et le compteur de boucle.
+   Sept allers-retours deviennent trois.
+
+2. **Google n'a jamais plus de 1,2 seconde**, et on ne l'appelle que si
+   l'agenda est réellement périmé — ce que la requête ci-dessus dit déjà, sans
+   coût. La synchronisation principale reste au début de l'appel, pendant que
+   la phrase d'accueil se joue (ADR du 0.39.0).
+
+3. **La correspondance entre ce que le client a dit et le nom du service reste
+   en TypeScript.** La descendre en SQL avec le reste créerait deux règles qui
+   divergeraient le jour où l'une change. La base rend les faits, le serveur
+   rapproche.
+
+### Ce qui ne change pas
+
+Zeli ne propose toujours aucun créneau sur une information ancienne. Si
+l'agenda est périmé et que le rattrapage échoue, elle le dit et transmet la
+demande (section 19 du cahier des charges). Un créneau inventé serait pire
+qu'un silence.
+
+### Ce que ça a appris sur les tests
+
+Les tests de latence existants cherchaient des mots dans le fichier source.
+Ils étaient **verts** pendant que l'outil prenait 1,95 seconde, parce qu'ils
+vérifiaient la présence d'un `Promise.all` et non le nombre d'allers-retours.
+
+`tests/agenda-un-seul-aller-retour.test.ts` les remplace : il exécute le code
+avec un faux client qui **compte** les appels. Le chiffre est l'assertion.
+Ajouter une lecture dans le chemin fait tomber le test, même si tous les mots
+sont encore là.

@@ -3,6 +3,77 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.54.0] — 2026-12-09 — Sept allers-retours deviennent trois
+
+Zeli attendait avant de répondre. La question était : Vapi ou nous ?
+
+Les horaires d'un vrai appel du 8 décembre ont tranché. Il y avait **deux
+silences différents**, et un seul nous appartenait.
+
+| Moment | Blanc mesuré | Qui |
+|---|---|---|
+| « est-ce que tu es une IA ? » | 2,48 s | Vapi seul, notre serveur n'est pas contacté |
+| « non merci, bonne journée » | 2,24 s | Vapi seul |
+| avant chaque appel d'outil | 1,56 à 2,01 s | Vapi : décider que le client a fini, puis choisir l'outil |
+| **`check_availability`** | **1,95 s · 1,76 s · 1,86 s** | **nous** |
+
+Aucune de nos requêtes n'était lente. Il y en avait **sept, l'une après
+l'autre**, pour un seul `check_availability` : l'organisation, le mode essai,
+l'appel, le fuseau, l'état de l'agenda, les services, le compteur, les
+créneaux. Le serveur est loin de la base : environ 270 ms chacune.
+
+### Ce qui change
+
+Deux nouvelles fonctions SQL regroupent les lectures qui ne dépendent pas
+l'une de l'autre :
+
+- **`contexte_appel`** (migration 0053) — organisation, mode essai,
+  identifiant d'appel et numéro de l'appelant en une requête.
+- **`prepare_agenda`** (migration 0054) — fuseau, état de l'agenda, services
+  avec leur durée, et compteur de boucle en une requête.
+
+**Sept allers-retours deviennent trois.**
+
+Et le client Supabase n'est plus reconstruit trois fois par requête : il est
+gardé entre les appels.
+
+### Google ne fait plus attendre personne
+
+`check_availability` appelait Google avec un délai de **six secondes**. Six
+secondes de silence au téléphone font raccrocher.
+
+Désormais on ne l'appelle que si l'agenda est vraiment périmé — la requête
+ci-dessus le dit déjà, sans coût — et avec **1,2 seconde** au maximum.
+
+Rien n'est inventé pour autant : si le rattrapage échoue, Zeli dit qu'elle ne
+peut pas vérifier et transmet la demande. Un créneau imaginaire serait pire
+qu'un silence.
+
+### Les tests mentaient
+
+Les tests de latence cherchaient des mots dans le code source. Ils étaient
+**verts** pendant que l'outil prenait 1,95 seconde.
+
+`tests/agenda-un-seul-aller-retour.test.ts` les remplace : il **exécute**
+l'outil avec un faux client qui compte les requêtes. Le chiffre est
+l'assertion. Douze cas, dont le garde-fou de boucle, l'agenda périmé, la durée
+du service et la panne de base.
+
+### Vérifié
+
+- 744 tests, 22 ignorés — typecheck, lint, audit et build verts ;
+- 55 migrations appliquées sur un vrai PostgreSQL 16, avec le parcours
+  `07_un_seul_aller_retour.sql` : le numéro appelé prime toujours, une
+  organisation réelle n'est jamais marquée essai, et `anon` comme
+  `authenticated` se voient refuser les deux nouvelles fonctions.
+
+### Ce qui reste du côté de Vapi
+
+Les 2 à 2,5 secondes entendues quand Zeli n'a rien à chercher ne viennent pas
+d'ici. C'est le plancher de la chaîne Soniox + GPT-4.1 Mini + Eleven Flash,
+plus le temps que Vapi met à décider que le client a fini de parler. Rien dans
+ce dépôt ne peut les raccourcir.
+
 ## [0.53.0] — 2026-12-08 — Un agenda vide ne dit pas pourquoi il est vide
 
 L'écran de l'agenda ne montrait aucune heure occupée. Trois lectures étaient
