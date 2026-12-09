@@ -21,6 +21,20 @@ const TOURS_MAX_AGENDA = 4;
 const BUDGET_SYNCHRO_PENDANT_APPEL_MS = 1_200;
 
 /**
+ * Au-dela de combien d horaires on renonce a donner la liste entiere.
+ *
+ * Une journee de travail decoupee au quart d heure fait au plus une
+ * cinquantaine d horaires, soit quelques centaines de caracteres : il n y a
+ * aucune raison de les cacher au modele, et les cacher lui a deja fait
+ * refuser des heures libres deux fois (ADR-059).
+ *
+ * La limite n existe que pour le cas pathologique — une entreprise ouverte
+ * jour et nuit avec un pas de cinq minutes. On revient alors a un
+ * echantillon, en le disant.
+ */
+const HORAIRES_MAX_ENONCES = 60;
+
+/**
  * Deux noms de service rapprochés sans se soucier des accents ni des
  * majuscules.
  *
@@ -383,39 +397,76 @@ const checkAvailability: ZeliToolType = {
       };
     }
 
-    // Trois propositions au plus : une liste de vingt horaires est
-    // inutilisable à l'oral.
+    // La liste ENTIÈRE des heures libres, et non un échantillon.
     //
-    // Mais annoncer trois horaires sans dire qu'il s'agit d'un choix produit
-    // une erreur grave. Appel réel du 7 décembre 2026 : l'outil répond
-    // « Créneaux disponibles : 10:30, 14:30, 16:00 », la cliente demande
-    // 9 h, et Zeli répond « 9 h n'est pas disponible » — alors qu'elle
-    // n'avait simplement jamais vu les autres créneaux.
+    // Deux tentatives ont échoué avant celle-ci, et c'est la raison du
+    // changement d'approche.
     //
-    // Le message dit donc maintenant trois choses que le modèle ne pouvait
-    // pas deviner : combien il y en a, où commence et où finit la journée,
-    // et que la liste n'est pas complète. Le premier créneau est la réponse
-    // à « le plus tôt possible », la question la plus fréquente.
-    const proposes = repartir(creneaux, 3).map((iso) =>
-      heureParlee(iso, timezone),
-    );
-    const premier = heureParlee(creneaux[0] as string, timezone);
-    const dernier = heureParlee(creneaux[creneaux.length - 1] as string, timezone);
+    // D'abord l'outil annonçait trois horaires. Appel du 7 décembre 2026 :
+    // « Créneaux disponibles : 10:30, 14:30, 16:00 », la cliente demande 9 h,
+    // Zeli répond « 9 h n'est pas disponible » — alors qu'elle n'avait
+    // simplement jamais vu les autres créneaux.
+    //
+    // On a donc ajouté le nombre, le premier, le dernier, la mention
+    // « cette liste n'est PAS complète » et la consigne de rappeler l'outil
+    // avec `preferred_time`. Puis la même consigne dans le prompt système.
+    //
+    // Appel du 8 décembre 2026, prompt vérifié, consigne bien présente : le
+    // modèle a appelé `check_availability` trois fois SANS `preferred_time`,
+    // et a répondu « je n'ai pas de créneau libre précisément à 10 h » alors
+    // que l'agenda avait trente-trois créneaux ce jour-là.
+    //
+    // La leçon n'est pas qu'il faut mieux écrire la consigne. C'est qu'une
+    // règle métier ne doit pas reposer sur l'obéissance du modèle
+    // (section 62). Un jour de travail découpé au quart d'heure fait une
+    // cinquantaine d'horaires au plus, soit quelques centaines de
+    // caractères : il n'y a aucune raison de les cacher.
+    //
+    // Le modèle ne peut plus se tromper sur ce qu'il n'a pas vu, parce qu'il
+    // voit tout. `preferred_time` reste utile et reste en place, mais plus
+    // rien n'en dépend.
+    const toutes = creneaux.map((iso) => heureParlee(iso, timezone));
+    const premier = toutes[0] as string;
+    const dernier = toutes[toutes.length - 1] as string;
+    const complete = toutes.length <= HORAIRES_MAX_ENONCES;
+
+    const entete =
+      `${creneaux.length} créneau${creneaux.length > 1 ? "x" : ""} libre${creneaux.length > 1 ? "s" : ""} le ${jourDit}` +
+      (serviceRetenu
+        ? ` pour « ${serviceRetenu} » (${duree} minutes). `
+        : duree
+          ? ` pour ${duree} minutes. `
+          : ". ");
+
+    // Au-delà de la limite, la liste entière deviendrait illisible. On revient
+    // alors à un échantillon — mais en le DISANT, pour que le modèle sache
+    // qu'il lui manque quelque chose.
+    if (!complete) {
+      const proposes = repartir(creneaux, 3).map((iso) =>
+        heureParlee(iso, timezone),
+      );
+
+      return {
+        result:
+          entete +
+          `Le premier est ${premier}, le dernier ${dernier}. ` +
+          `Rien n'est libre avant ${premier} ce jour-là. ` +
+          `Exemples à proposer : ${proposes.join(", ")}. ` +
+          "Proposez-en un ou deux, jamais la liste entière. " +
+          "Cette liste n'est PAS complète : pour toute autre heure demandée par " +
+          "le client, rappelez cet outil avec preferred_time au lieu de refuser.",
+      };
+    }
 
     return {
       result:
-        `${creneaux.length} créneau${creneaux.length > 1 ? "x" : ""} libre${creneaux.length > 1 ? "s" : ""} le ${jourDit}` +
-        (serviceRetenu
-          ? ` pour « ${serviceRetenu} » (${duree} minutes). `
-          : duree
-            ? ` pour ${duree} minutes. `
-            : ". ") +
-        `Le premier est ${premier}, le dernier ${dernier}. ` +
-        `Rien n'est libre avant ${premier} ce jour-là. ` +
-        `Exemples à proposer : ${proposes.join(", ")}. ` +
-        "Proposez-en un ou deux, jamais la liste entière. " +
-        "Cette liste n'est PAS complète : pour toute autre heure demandée par " +
-        "le client, rappelez cet outil avec preferred_time au lieu de refuser.",
+        entete +
+        `Liste complète des heures libres : ${toutes.join(", ")}. ` +
+        "Cette liste est COMPLÈTE : une heure qui y figure est libre, une heure " +
+        "qui n'y figure pas n'est pas libre. Ne refuse jamais une heure de cette " +
+        "liste, et n'en invente aucune autre. " +
+        `Propose-en une ou deux au client, jamais la liste entière. Commence par ${premier} ` +
+        "si le client veut au plus tôt.",
     };
   },
 };

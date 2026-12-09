@@ -2168,3 +2168,55 @@ vérifiaient la présence d'un `Promise.all` et non le nombre d'allers-retours.
 avec un faux client qui **compte** les appels. Le chiffre est l'assertion.
 Ajouter une lecture dans le chemin fait tomber le test, même si tous les mots
 sont encore là.
+
+## ADR-059 — La liste des créneaux est complète, ou elle le dit
+
+**Date** : 2026-12-09 · **Statut** : accepté
+
+### Le problème
+
+Trois fois en deux jours, Zeli a refusé une heure qui était libre.
+
+- **7 décembre.** L'outil répond « Créneaux disponibles : 10:30, 14:30,
+  16:00 ». La cliente demande 9 h. Zeli répond « 9 h n'est pas disponible ».
+  Elle ne mentait pas : elle n'avait jamais vu les autres créneaux.
+- **8 décembre.** Le client demande 10 h. Zeli répond « je n'ai pas de créneau
+  libre précisément à 10 h ». L'agenda avait **trente-trois** créneaux ce
+  jour-là, dont 10 h.
+
+Deux corrections avaient déjà été tentées :
+
+1. l'outil annonce le nombre, le premier, le dernier, et ajoute « cette liste
+   n'est PAS complète : rappelez cet outil avec `preferred_time` » ;
+2. la même consigne dans le prompt système.
+
+Le prompt réellement envoyé pendant l'appel du 8 décembre a été relu dans le
+journal Vapi : la consigne y était. Le modèle a appelé `check_availability`
+trois fois **sans** `preferred_time`.
+
+### La décision
+
+**On arrête de dépendre de l'obéissance du modèle.**
+
+L'outil rend désormais **toutes** les heures libres, et écrit que la liste est
+complète. Une heure qui y figure est libre ; une heure qui n'y figure pas ne
+l'est pas. Le modèle ne peut plus se tromper sur ce qu'il n'a pas vu, parce
+qu'il voit tout.
+
+Le coût est nul : une journée découpée au quart d'heure fait au plus une
+cinquantaine d'horaires, soit quelques centaines de caractères.
+
+Au-delà de `HORAIRES_MAX_ENONCES` (60), la liste redeviendrait illisible. On
+revient alors à un échantillon — **en le disant**, parce que mentir par
+omission est précisément ce qui a produit le bogue. `preferred_time` reste en
+place pour ce cas, et reste utile ; mais plus aucune règle n'en dépend.
+
+### La règle générale
+
+C'est la section 62 du cahier des charges, apprise à nos frais : une vérité
+métier ne se délègue pas au raisonnement conversationnel. Si une consigne de
+prompt est le seul rempart contre une réponse fausse, le rempart n'existe pas.
+
+Quand une consigne au modèle échoue **deux** fois, la troisième tentative ne
+doit pas être une meilleure consigne. Elle doit être un changement de
+conception qui rend l'erreur impossible.

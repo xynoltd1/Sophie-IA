@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.54.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
+**Version** 0.55.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -1170,3 +1170,42 @@ suivre pour toute regle qui porte sur un nombre.
 usage a l ecran. Au telephone, six secondes font raccrocher. Tout appel
 externe place dans le chemin d un outil vocal doit porter son propre budget,
 court et explicite — ici `BUDGET_SYNCHRO_PENDANT_APPEL_MS`.
+
+
+## Lecon de la 0.55.0 — une consigne qui echoue deux fois ne se reecrit pas
+
+Zeli a refuse trois fois une heure qui etait libre. Le 8 decembre, « pas de
+creneau precisement a 10 h » alors que l agenda en avait trente-trois, dont
+10 h.
+
+La cause n etait pas l agenda, ni la synchronisation, ni le prompt. L outil ne
+montrait que **trois exemples** sur trente-trois, et le modele en concluait
+que le reste n existait pas.
+
+Deux corrections avaient deja ete tentees, et les deux consistaient a mieux
+expliquer au modele : d abord dans la reponse de l outil (« cette liste n est
+PAS complete, rappelle-moi avec preferred_time »), puis la meme phrase dans le
+prompt systeme.
+
+**Le prompt reellement envoye a ete relu dans le journal Vapi : la consigne y
+etait.** Le modele a appele l outil trois fois sans le parametre.
+
+### La regle a retenir
+
+Quand une consigne au modele echoue DEUX fois, la troisieme tentative ne doit
+pas etre une meilleure consigne. Elle doit etre un changement de conception qui
+rend l erreur impossible.
+
+Ici : rendre la liste entiere. Trente-trois horaires font deux cents
+caracteres. Il n y avait aucune raison de les cacher, et les cacher a coute
+trois rendez-vous.
+
+C est la section 62 du cahier des charges, apprise a nos frais : si une
+consigne de prompt est le seul rempart contre une reponse fausse, le rempart
+n existe pas.
+
+### Comment verifier ce que le modele a vraiment recu
+
+Le prompt systeme envoye pendant un appel est la premiere ligne du tableau
+`messages` dans le journal Vapi. Ne jamais supposer que le prompt deploye est
+celui du depot : le lire.

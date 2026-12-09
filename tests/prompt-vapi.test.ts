@@ -126,7 +126,13 @@ describe("prompt du fournisseur vocal", () => {
     expect(SUITE).toContain("preferred_time");
     // Le service decide de la duree, et la duree decide des creneaux.
     expect(SUITE).toContain("Tu ne calcules jamais la durée");
-    expect(SUITE).toContain("ne contient jamais toutes les heures libres");
+    // Depuis la 0.55.0 l'outil dit lui-meme si sa liste est complete. Les
+    // deux cas doivent etre dans le prompt : une liste complete fait loi, une
+    // liste incomplete oblige a verifier avec preferred_time. Dire seulement
+    // « la liste est incomplete » ferait refuser des heures libres.
+    expect(SUITE).toContain("Cette liste est COMPLÈTE");
+    expect(SUITE).toContain("Cette liste n'est PAS complète");
+    expect(SUITE).toContain("tu ne refuses jamais une heure de mémoire");
     expect(SUITE).toContain("sans l'avoir vérifiée");
   });
 

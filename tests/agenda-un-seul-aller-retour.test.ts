@@ -300,3 +300,92 @@ describe("une panne de base ne coupe pas l appel", () => {
     expect(sortie.error).toContain("create_lead");
   });
 });
+
+describe("la liste des heures libres est complete, pas un echantillon", () => {
+  it("les trente-trois heures libres sont toutes dites au modele", async () => {
+    const jour = demain();
+    // Une vraie journee : 08:00 a 16:00 au quart d heure.
+    const heures: string[] = [];
+    for (let h = 8; h <= 16; h += 1) {
+      for (const m of ["00", "15", "30", "45"]) {
+        if (h === 16 && m !== "00") continue;
+        heures.push(`${String(h).padStart(2, "0")}:${m}`);
+      }
+    }
+    expect(heures.length).toBe(33);
+
+    reponses = {
+      prepare_agenda: prepare(),
+      available_slots: creneaux(jour, heures),
+    };
+
+    const sortie = await findTool("check_availability")!.handler(
+      { date: jour },
+      CONTEXTE,
+    );
+
+    // Le defaut du 8 decembre 2026 : Zeli refusait 10 h alors que 10 h etait
+    // libre, parce qu elle ne voyait que trois exemples.
+    expect(sortie.result).toContain("10:00");
+    for (const h of heures) expect(sortie.result).toContain(h);
+    expect(sortie.result).toContain("COMPLÈTE");
+    expect(sortie.result).not.toContain("PAS complète");
+  });
+
+  it("elle dit au modele de ne pas tout lire a voix haute", async () => {
+    const jour = demain();
+    reponses = {
+      prepare_agenda: prepare(),
+      available_slots: creneaux(jour, ["08:00", "08:15", "08:30"]),
+    };
+
+    const sortie = await findTool("check_availability")!.handler(
+      { date: jour },
+      CONTEXTE,
+    );
+
+    expect(sortie.result).toContain("jamais la liste entière");
+    expect(sortie.result).toContain("Commence par 08:00");
+  });
+
+  it("au-dela de la limite, elle revient a un echantillon ET le dit", async () => {
+    const jour = demain();
+    const beaucoup = Array.from({ length: 80 }, (_, i) => {
+      const minutes = 5 * i;
+      const h = 6 + Math.floor(minutes / 60);
+      const m = minutes % 60;
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    });
+
+    reponses = {
+      prepare_agenda: prepare(),
+      available_slots: creneaux(jour, beaucoup),
+    };
+
+    const sortie = await findTool("check_availability")!.handler(
+      { date: jour },
+      CONTEXTE,
+    );
+
+    // Mentir par omission serait pire que de ne rien dire : le modele doit
+    // savoir qu il lui manque des heures.
+    expect(sortie.result).toContain("PAS complète");
+    expect(sortie.result).toContain("preferred_time");
+  });
+
+  it("une heure demandee hors de la liste est refusee avec la plus proche", async () => {
+    const jour = demain();
+    reponses = {
+      prepare_agenda: prepare(),
+      available_slots: creneaux(jour, ["08:00", "11:00"]),
+    };
+
+    const sortie = await findTool("check_availability")!.handler(
+      { date: jour, preferred_time: "10:00" },
+      CONTEXTE,
+    );
+
+    expect(sortie.result).toContain("10:00 n'est pas libre");
+    expect(sortie.result).toContain("Le plus proche est");
+  });
+});

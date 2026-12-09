@@ -3,6 +3,63 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.55.0] — 2026-12-09 — Zeli voit toutes les heures libres
+
+Trois fois en deux jours, Zeli a refusé une heure qui était libre. Le
+8 décembre, un client demande 10 h ; elle répond « je n'ai pas de créneau
+libre précisément à 10 h ». L'agenda avait **trente-trois** créneaux ce
+jour-là, dont 10 h.
+
+Elle ne mentait pas. L'outil ne lui montrait que **trois exemples**.
+
+### Pourquoi les deux corrections précédentes n'ont pas suffi
+
+On avait déjà ajouté, dans la réponse de l'outil, le nombre de créneaux, le
+premier, le dernier, la mention « cette liste n'est PAS complète » et la
+consigne de rappeler l'outil avec `preferred_time`. Puis la même consigne dans
+le prompt système.
+
+Le prompt réellement envoyé pendant l'appel du 8 décembre a été relu dans le
+journal Vapi : **la consigne y était**. Le modèle a appelé
+`check_availability` trois fois sans jamais passer `preferred_time`.
+
+### Ce qui change
+
+L'outil rend maintenant **toutes** les heures libres, et écrit que la liste est
+complète :
+
+    33 créneaux libres le mercredi 9 décembre. Liste complète des heures
+    libres : 08:00, 08:15, 08:30, … 16:00. Cette liste est COMPLÈTE : une
+    heure qui y figure est libre, une heure qui n'y figure pas n'est pas
+    libre. Propose-en une ou deux au client, jamais la liste entière.
+
+Le modèle ne peut plus se tromper sur ce qu'il n'a pas vu, parce qu'il voit
+tout. Trente-trois horaires font deux cents caractères : il n'y avait aucune
+raison de les cacher.
+
+Au-delà de soixante horaires, la liste redevient un échantillon — **et l'outil
+le dit**, parce que mentir par omission est exactement ce qui a produit le
+bogue. `preferred_time` reste en place pour ce cas.
+
+### La leçon
+
+Quand une consigne au modèle échoue deux fois, la troisième tentative ne doit
+pas être une meilleure consigne, mais une conception qui rend l'erreur
+impossible (ADR-059).
+
+### Vérifié
+
+748 tests, 22 ignorés — typecheck, lint, audit et build verts. Quatre nouveaux
+cas exécutés : les trente-trois heures sont toutes présentes dans la réponse,
+le modèle reçoit l'ordre de ne pas tout lire à voix haute, le cas des quatre-
+vingts horaires revient à un échantillon en l'annonçant, et une heure hors
+liste est refusée avec la plus proche.
+
+### À faire de ton côté
+
+Le prompt système a changé. Il faut recoller `docs/VAPI_PROMPT.md` dans Vapi,
+sinon la partie modèle reste à l'ancienne version.
+
 ## [0.54.0] — 2026-12-09 — Sept allers-retours deviennent trois
 
 Zeli attendait avant de répondre. La question était : Vapi ou nous ?
