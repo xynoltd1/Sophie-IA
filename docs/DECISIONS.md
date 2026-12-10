@@ -2661,3 +2661,57 @@ Pas « ce texte convient-il », mais :
 
 Ces deux questions valent cinq secondes sur chaque appel, au même prix de
 consultation qu'une question vague.
+
+---
+
+## ADR-066 — Ce qui sera prononcé part en mots, jamais en chiffres
+
+**10 décembre 2026. Accepté.**
+
+`check_availability` renvoyait ses créneaux sous la forme « 10:00 ». Appel du
+10 décembre, 11 h 22 : la synthèse vocale a lu « dig heures ».
+
+Trois corrections étaient possibles.
+
+Changer de voix : on déplace le problème jusqu'à la prochaine voix.
+
+Demander au modèle d'écrire les heures en lettres : c'est faire reposer une
+prononciation sur l'obéissance du modèle, et la section 62 dit que non. Le
+8 décembre a déjà montré ce que vaut une consigne de prompt face à un modèle
+pressé.
+
+Envoyer les mots depuis le serveur : il ne reste plus rien à interpréter.
+C'est ce qui est fait.
+
+`heureEnMots("10:00")` donne « dix heures ». Minuit et midi portent leur nom.
+Les minutes sont dites comme un nombre — « dix heures trente » — et non « et
+demie », parce que « et demi » change de genre selon ce qui précède et qu'une
+faute d'accord s'entend.
+
+Le format « HH:MM » reste partout ailleurs : comparaisons, tris,
+`preferred_time`. La frontière n'est pas technique, elle est physique — ce qui
+passe par un haut-parleur part en mots, ce qui passe par un écran ou un SMS
+garde ses chiffres.
+
+---
+
+## ADR-067 — Un texte d'outil est une consigne, et se relit comme telle
+
+**10 décembre 2026. Accepté.**
+
+Même appel. Phrase d'accueil à 0,58 seconde : « Cabinet dentaire Dupont,
+bonjour… ». Puis, à 33,28 secondes, après `identify_caller` : « Bonjour
+monsieur Martin ».
+
+Le prompt interdisait pourtant le deuxième bonjour. Le modèle ne l'a pas
+enfreint : le résultat de l'outil, écrit par nous, disait « Saluez-le par son
+nom ».
+
+Nommer quelqu'un et le saluer sont deux gestes différents. J'avais écrit le
+second en voulant le premier.
+
+La leçon n'est pas « mieux écrire ». C'est que le texte qu'un outil renvoie a
+le même poids qu'une ligne de prompt, et qu'il échappe à toute relecture parce
+qu'il vit au milieu du code. Un test lit donc désormais les fichiers d'outils
+et refuse tout ordre de saluer. Il ne vérifie pas une phrase : il vérifie une
+classe d'erreur.

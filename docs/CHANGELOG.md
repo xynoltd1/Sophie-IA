@@ -3,6 +3,43 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.62.0] — 2026-12-10 — Ce qui est prononcé part en mots
+
+Deux défauts entendus sur le même appel, le 10 décembre à 11 h 22. Les deux
+venaient de textes écrits par nous, pas du modèle.
+
+### Les heures en mots (ADR-066)
+
+`check_availability` envoyait « 10:00 ». La synthèse vocale a lu « dig heures ».
+Elle décide seule comment lire deux chiffres séparés par deux points, et sa
+décision change avec la voix.
+
+Le serveur envoie maintenant les mots : « dix heures », « quatorze heures
+trente », « midi », « minuit quinze ». Il ne reste plus rien à interpréter.
+
+- `src/lib/sophie/heures.ts` : `heureEnMots`, `nombreEnMots`, pur et testable
+- les heures libres, le créneau demandé, les créneaux proches et les exemples
+  partent tous en mots
+- les SMS et les écrans gardent les chiffres : ça se lit, ça ne s'écoute pas
+- un test parcourt les 96 quarts d'heure de la journée et refuse qu'un seul
+  chiffre ressorte
+
+### Un seul bonjour par appel (ADR-067)
+
+À 33,28 secondes, après `identify_caller` : « Bonjour monsieur Martin » —
+trente secondes après la phrase d'accueil. Le prompt interdisait ce deuxième
+bonjour. Le modèle a obéi à autre chose : le résultat de l'outil disait
+« Saluez-le par son nom ».
+
+- le résultat de `identify_caller` dit maintenant d'appeler l'appelant par son
+  nom, et de ne PAS le saluer une seconde fois
+- le prompt l'étend à tout l'appel : apprendre un nom au milieu d'une
+  conversation ne rouvre pas les salutations
+- un test relit les fichiers d'outils et refuse tout ordre de saluer, parce que
+  le même mot écrit ailleurs produirait le même appel raté
+
+816 tests.
+
 ## [0.61.0] — 2026-12-10 — La mention d'enregistrement entre dans la phrase
 
 Le texte de repli faisait vingt-trois mots : **environ neuf secondes** ajoutées

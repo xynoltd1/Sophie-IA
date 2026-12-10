@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.61.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
+**Version** 0.62.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-10**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -1448,3 +1448,27 @@ ecrit la variable au curseur, avec un nom en francais, l est.
 Une formule sans `{annonce}` recoit quand meme la mention, au bout. Moins joli,
 mais present. **Une obligation legale ne peut pas dependre de ce qu un client a
 pense a garder dans un champ libre.**
+
+
+## Lecon de la 0.62.0 — un texte d outil pese autant qu une ligne de prompt
+
+Deux defauts entendus sur un seul appel, le 10 decembre 2026 a 11 h 22. Les
+deux venaient de chaines de caracteres ecrites par nous, et aucun du modele.
+
+« dig heures » pour « 10:00 ». La synthese vocale interprete elle-meme deux
+chiffres separes par deux points. Tout ce qui sera prononce part desormais en
+mots (`heureEnMots`), et les chiffres restent aux ecrans et aux SMS (ADR-066).
+
+« Bonjour monsieur Martin » trente secondes apres la phrase d accueil. Le
+prompt interdisait ce deuxieme bonjour ; le resultat de `identify_caller`
+disait « Saluez-le par son nom ». Le modele a obei au texte le plus proche
+(ADR-067).
+
+Ce qu il faut en retenir pour la suite : les resultats d outils ne sont pas des
+donnees, ce sont des consignes. Ils echappent a toute relecture parce qu ils
+vivent au milieu du code, alors qu une ligne de prompt se relit. Deux tests
+les relisent maintenant a notre place — l un refuse un chiffre dans une heure
+prononcee, l autre refuse un ordre de saluer.
+
+Verification faite : `npm run check` vert, 83 fichiers, 816 tests passes,
+22 ignores. Aucune migration touchee, donc la base locale n a pas ete rejouee.

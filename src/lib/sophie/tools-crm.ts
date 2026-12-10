@@ -226,7 +226,14 @@ const identifyCaller: ZeliTool = {
     return {
       result:
         `L'appelant est ${nom}${contact?.city ? `, à ${contact.city}` : ""}. ` +
-        "Saluez-le par son nom. Ne lui redemandez pas ses coordonnées.",
+        // « Saluez-le par son nom » a produit un deuxième bonjour au milieu de
+        // l'appel du 10 décembre 2026 : « Bonjour monsieur Martin », trente
+        // secondes après la phrase d'accueil. Le modèle a obéi — c'est le
+        // texte qui était fautif. Nommer quelqu'un et le saluer sont deux
+        // gestes différents, et seul le premier était voulu.
+        "Appelez-le par son nom, mais NE LE SALUEZ PAS une deuxième fois : " +
+        "la phrase d'accueil a déjà été dite au début de l'appel. " +
+        "Ne lui redemandez pas ses coordonnées.",
     };
   },
 };

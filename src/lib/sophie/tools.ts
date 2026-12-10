@@ -57,6 +57,7 @@ import { ensureCalendarFresh } from "@/lib/providers/calendar/service";
 import type { VoiceToolDefinition } from "@/lib/providers/voice/types";
 import { CRM_TOOLS } from "./tools-crm";
 import { texte, type ZeliTool as ZeliToolType } from "./tool-types";
+import { heureEnMots } from "./heures";
 
 /**
  * Outils métier de Zeli (section 11).
@@ -379,18 +380,18 @@ const checkAvailability: ZeliToolType = {
       if (exact) {
         return {
           result:
-            `${voulue} est libre le ${jourDit}. Confirmez cette heure au client, ` +
+            `${heureEnMots(voulue)} est libre le ${jourDit}. Confirmez cette heure au client, ` +
             "puis créez le rendez-vous.",
         };
       }
 
       const proches = plusProches(creneaux, voulue, timezone, 2).map((iso) =>
-        heureParlee(iso, timezone),
+        heureEnMots(heureParlee(iso, timezone)),
       );
 
       return {
         result:
-          `${voulue} n'est pas libre le ${jourDit}. ` +
+          `${heureEnMots(voulue)} n'est pas libre le ${jourDit}. ` +
           (proches.length
             ? `Le plus proche est ${proches.join(", puis ")}. Proposez-le au client.`
             : "Aucun autre créneau ce jour-là. Proposez un autre jour."),
@@ -425,7 +426,7 @@ const checkAvailability: ZeliToolType = {
     // Le modèle ne peut plus se tromper sur ce qu'il n'a pas vu, parce qu'il
     // voit tout. `preferred_time` reste utile et reste en place, mais plus
     // rien n'en dépend.
-    const toutes = creneaux.map((iso) => heureParlee(iso, timezone));
+    const toutes = creneaux.map((iso) => heureEnMots(heureParlee(iso, timezone)));
     const premier = toutes[0] as string;
     const dernier = toutes[toutes.length - 1] as string;
     const complete = toutes.length <= HORAIRES_MAX_ENONCES;
@@ -443,7 +444,7 @@ const checkAvailability: ZeliToolType = {
     // qu'il lui manque quelque chose.
     if (!complete) {
       const proposes = repartir(creneaux, 3).map((iso) =>
-        heureParlee(iso, timezone),
+        heureEnMots(heureParlee(iso, timezone)),
       );
 
       return {

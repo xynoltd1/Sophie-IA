@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { heureEnMots } from "@/lib/sophie/heures";
 
 /**
  * Combien de fois l'agenda parle-t-il a la base avant de repondre ?
@@ -282,7 +283,7 @@ describe("la duree vient du service, et le serveur la lit", () => {
       CONTEXTE,
     );
 
-    expect(sortie.result).toContain("10:00 est libre");
+    expect(sortie.result).toContain("dix heures est libre");
   });
 });
 
@@ -326,8 +327,11 @@ describe("la liste des heures libres est complete, pas un echantillon", () => {
 
     // Le defaut du 8 decembre 2026 : Zeli refusait 10 h alors que 10 h etait
     // libre, parce qu elle ne voyait que trois exemples.
-    expect(sortie.result).toContain("10:00");
-    for (const h of heures) expect(sortie.result).toContain(h);
+    expect(sortie.result).toContain("dix heures");
+    for (const h of heures) expect(sortie.result).toContain(heureEnMots(h));
+    // Les heures partent en mots : la synthese vocale lisait « 10:00 »
+    // « dig heures » (appel du 10 decembre 2026).
+    expect(sortie.result).not.toMatch(/\d{1,2}:\d{2}/);
     expect(sortie.result).toContain("COMPLÈTE");
     expect(sortie.result).not.toContain("PAS complète");
   });
@@ -345,7 +349,7 @@ describe("la liste des heures libres est complete, pas un echantillon", () => {
     );
 
     expect(sortie.result).toContain("jamais la liste entière");
-    expect(sortie.result).toContain("Commence par 08:00");
+    expect(sortie.result).toContain("Commence par huit heures");
   });
 
   it("au-dela de la limite, elle revient a un echantillon ET le dit", async () => {
@@ -385,7 +389,7 @@ describe("la liste des heures libres est complete, pas un echantillon", () => {
       CONTEXTE,
     );
 
-    expect(sortie.result).toContain("10:00 n'est pas libre");
+    expect(sortie.result).toContain("dix heures n'est pas libre");
     expect(sortie.result).toContain("Le plus proche est");
   });
 });
