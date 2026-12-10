@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireOrganization } from "@/lib/auth/session";
 import { createServerSupabase } from "@/lib/supabase/server";
 import {
+  DEFAUT_AUDIO_RETENTION_DAYS,
   MAX_AUDIO_RETENTION_DAYS,
   clampRetentionDays,
 } from "@/lib/org/recording";
@@ -40,11 +41,13 @@ export async function saveRecordingPolicy(
   const parsed = schema.safeParse({
     accepte: formData.get("accepte") === "on",
     enregistrer: formData.get("enregistrer") === "on",
-    retention: formData.get("retention") ?? MAX_AUDIO_RETENTION_DAYS,
+    retention: formData.get("retention") ?? DEFAUT_AUDIO_RETENTION_DAYS,
   });
 
   if (!parsed.success) {
-    return { error: "Durée de conservation invalide : entre 1 et 30 jours." };
+    return {
+      error: `Durée de conservation invalide : entre 1 et ${MAX_AUDIO_RETENTION_DAYS} jours.`,
+    };
   }
 
   const { activeOrganization } = await requireOrganization();
@@ -95,7 +98,7 @@ export async function saveRecordingPolicy(
 
   return {
     success: enregistrer
-      ? "Les appels seront conservés chez vous."
+      ? `Les appels seront conservés chez vous pendant ${clampRetentionDays(retention)} jours, puis supprimés automatiquement.`
       : "Aucun enregistrement ne sera conservé.",
   };
 }

@@ -3,6 +3,83 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.58.0] — 2026-12-10 — Les appels seront enfin enregistrés
+
+**Cinquante appels en base, et aucun audio.** Sur les cinquante,
+`recording_status` valait `NOT_APPLICABLE`. Depuis le premier jour.
+
+Ce n'était pas une panne. `recording_enabled` était faux, l'acceptation vide,
+donc la base répondait « non autorisé » et le serveur ne téléchargeait rien.
+Correct — et invisible. L'artisan devait cocher une case dans un écran qu'il ne
+trouvait pas.
+
+Vapi, lui, gardait bien l'enregistrement de son côté. On ne l'a jamais
+récupéré.
+
+### Ce qui change
+
+**L'enregistrement est actif dès l'inscription.** Le texte des conditions
+s'affiche au-dessus du bouton « Continuer », et la date d'acceptation est
+écrite en base au même moment que l'activation — dans le même insert, donc ils
+ne peuvent pas diverger.
+
+**La conservation va jusqu'à six mois, au choix de l'artisan**, avec trois
+durées et l'usage de chacune écrit à côté :
+
+| Durée | À quoi ça sert |
+|---|---|
+| 30 jours *(défaut)* | Vérifier ce qu'un client a dit sur un rendez-vous récent |
+| 90 jours | Un trimestre de chantiers, et les réclamations après la facture |
+| 6 mois | La preuve de ce qui a été convenu sur un travail saisonnier |
+
+Une durée ne se défend pas par elle-même, elle se défend par l'usage annoncé.
+Un dentiste qui garde des plaintes de patients et un serrurier qui se fait
+contester une intervention de l'automne n'ont pas la même exposition.
+
+Le défaut reste 30 jours : qui ne choisit rien ne doit pas garder six mois
+d'appels de tiers.
+
+### Ce qui a été refusé, et pourquoi
+
+La demande était d'enregistrer **sans aucun accord**, avec la seule suppression
+automatique comme garde-fou.
+
+Deux accords étaient confondus. Celui de l'artisan est un sujet de contrat, et
+il passe effectivement dans les conditions à l'inscription. Celui de
+**l'appelant** — le client du plombier, le patient du dentiste — n'a rien
+signé : article 314bis en Belgique, 226-1 en France, et le RGPD dans les deux
+cas.
+
+Supprimer l'audio après six mois ne répare rien : la faute serait au moment de
+l'enregistrer. Et c'est l'artisan qui est responsable du traitement — **lui**
+qui prendrait l'amende, à cause de notre logiciel.
+
+L'annonce reste donc obligatoire. Elle coûte une phrase, collée à l'accueil que
+l'artisan a écrit lui-même (ADR-062).
+
+### Une erreur rattrapée par la vraie base
+
+Ma première migration faisait `recording_enabled` vrai par défaut. PostgreSQL
+l'a refusée : une contrainte posée en septembre interdit l'activation sans
+acceptation datée. Elle avait raison, et je ne l'ai pas touchée.
+
+Sans le banc PostgreSQL réel, cette erreur partait en production.
+
+### Vérifié
+
+774 tests, 22 ignorés — typecheck, lint, audit et build verts. 56 migrations
+appliquées sur un vrai PostgreSQL 16, avec le parcours
+`08_conservation_six_mois.sql` : 181 jours refusé par la contrainte, 0 jour
+refusé aussi, une entreprise sans acceptation n'enregistre rien, et le drapeau
+d'essai reste ignoré hors organisation d'essai.
+
+### À faire de ton côté
+
+Pousser et laisser Vercel déployer. Puis, pour **Cabinet dentaire Dupont** qui
+existe déjà : Zeli → Enregistrement des appels, accepter et choisir la durée.
+Les entreprises déjà créées ne sont pas touchées par la migration — une date
+d'acceptation ne se fabrique pas.
+
 ## [0.57.0] — 2026-12-10 — Le réveil pendant la phrase d'accueil
 
 Hier j'ai écrit que mon travail sur les allers-retours n'avait rien donné.

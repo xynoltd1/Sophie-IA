@@ -3,14 +3,56 @@ import type { OrganizationRow } from "@/types/database";
 /**
  * Politique d'enregistrement des appels.
  *
- * Decision produit (ADR-013) : l'audio original est conserve 30 jours au
- * maximum, puis supprime automatiquement. La transcription et le resume ne sont
- * pas concernes par cette purge.
+ * Decision produit (ADR-062, qui remplace l'ADR-013) : l'audio original est
+ * conserve au CHOIX de l'entreprise, jusqu'a six mois, puis supprime
+ * automatiquement. La transcription et le resume ne sont pas concernes par
+ * cette purge.
+ *
+ * Pourquoi un choix et non une duree unique : une duree ne se defend pas par
+ * elle-meme, elle se defend par l'usage annonce. « Verifier un rendez-vous
+ * recent » ne justifie pas six mois ; « prouver ce qui a ete convenu » les
+ * justifie. Un dentiste qui garde des plaintes de patients et un serrurier
+ * qui se fait contester une intervention de l'automne n'ont pas le meme
+ * besoin, et n'exposent pas la meme chose.
  *
  * Le plafond est aussi une contrainte en base : ce module est un confort
  * d'interface, pas la garantie.
  */
-export const MAX_AUDIO_RETENTION_DAYS = 30;
+export const MAX_AUDIO_RETENTION_DAYS = 180;
+
+/** Duree appliquee a une entreprise qui n'a rien choisi. */
+export const DEFAUT_AUDIO_RETENTION_DAYS = 30;
+
+/**
+ * Les durees proposees, avec l'usage qui les justifie.
+ *
+ * Le texte compte autant que le chiffre : il doit aider l'artisan a choisir
+ * pour une raison, et c'est cette raison qui rend la duree defendable.
+ */
+export const DUREES_CONSERVATION: {
+  jours: number;
+  libelle: string;
+  usage: string;
+}[] = [
+  {
+    jours: 30,
+    libelle: "30 jours",
+    usage:
+      "Verifier ce qu'un client a dit sur un rendez-vous recent. Le choix le plus prudent.",
+  },
+  {
+    jours: 90,
+    libelle: "90 jours",
+    usage:
+      "Couvrir un trimestre de chantiers, et les reclamations qui arrivent apres la facture.",
+  },
+  {
+    jours: 180,
+    libelle: "6 mois",
+    usage:
+      "Garder la preuve de ce qui a ete convenu sur un travail saisonnier. A ne choisir que si vous en avez vraiment l'usage : vous gardez six mois de conversations de vos clients.",
+  },
+];
 
 export type RecordingPolicy = Pick<
   OrganizationRow,
@@ -31,9 +73,15 @@ export function isRecordingActive(policy: RecordingPolicy): boolean {
   return policy.recording_enabled && canEnableRecording(policy);
 }
 
-/** Borne la valeur saisie par l'utilisateur au plafond autorise. */
+/**
+ * Borne la valeur saisie par l'utilisateur au plafond autorise.
+ *
+ * Une valeur illisible retombe sur le DEFAUT, pas sur le plafond. L'inverse
+ * ferait qu'un champ vide ou abime donnerait six mois de conservation a une
+ * entreprise qui n'a rien demande.
+ */
 export function clampRetentionDays(days: number): number {
-  if (!Number.isFinite(days)) return MAX_AUDIO_RETENTION_DAYS;
+  if (!Number.isFinite(days)) return DEFAUT_AUDIO_RETENTION_DAYS;
   return Math.min(Math.max(Math.round(days), 1), MAX_AUDIO_RETENTION_DAYS);
 }
 

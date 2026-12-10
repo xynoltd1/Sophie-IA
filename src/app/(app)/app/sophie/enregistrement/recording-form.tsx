@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
+import { DUREES_CONSERVATION } from "@/lib/org/recording";
 import { saveRecordingPolicy, type RecordingState } from "./actions";
 
 export function RecordingForm({
@@ -70,30 +71,49 @@ export function RecordingForm({
           </span>
         </label>
 
-        <div>
-          <label htmlFor="retention" className="text-sm font-medium">
-            Durée de conservation
-          </label>
-          <div className="mt-1 flex items-center gap-2">
-            <input
-              id="retention"
-              name="retention"
-              type="number"
-              min={1}
-              max={30}
-              value={retention}
-              onChange={(e) => setRetention(e.target.value)}
-              disabled={!modifiable}
-              className="min-h-12 w-24 rounded-control border border-line bg-surface px-3"
-            />
-            <span className="text-sm text-ink-soft">jours (30 au maximum)</span>
+        {/* Trois durées, chacune avec l'usage qui la justifie.
+            Un champ libre laissait choisir un chiffre sans raison, et une
+            durée ne se défend pas par elle-même : elle se défend par
+            l'usage annoncé (ADR-062). */}
+        <fieldset disabled={!modifiable}>
+          <legend className="text-sm font-medium">
+            Combien de temps garder les enregistrements
+          </legend>
+
+          <div className="mt-2 flex flex-col gap-2">
+            {DUREES_CONSERVATION.map((choix) => (
+              <label
+                key={choix.jours}
+                className={
+                  Number(retention) === choix.jours
+                    ? "flex items-start gap-3 rounded-control border-2 border-signal bg-surface p-3"
+                    : "flex items-start gap-3 rounded-control border border-line bg-surface p-3"
+                }
+              >
+                <input
+                  type="radio"
+                  name="retention"
+                  value={choix.jours}
+                  checked={Number(retention) === choix.jours}
+                  onChange={() => setRetention(String(choix.jours))}
+                  className="mt-1 size-5 shrink-0"
+                />
+                <span>
+                  <span className="block font-medium">{choix.libelle}</span>
+                  <span className="block text-sm text-ink-soft">
+                    {choix.usage}
+                  </span>
+                </span>
+              </label>
+            ))}
           </div>
-          <p className="mt-1 text-sm text-ink-soft">
-            Passé ce délai, l’enregistrement est supprimé. La transcription et
-            le résumé ont leur propre durée, réglable dans « Conservation des
-            données ».
+
+          <p className="mt-2 text-sm text-ink-soft">
+            Passé ce délai, l’enregistrement est supprimé automatiquement. La
+            transcription et le résumé restent : ils ont leur propre durée, dans
+            « Conservation des données ».
           </p>
-        </div>
+        </fieldset>
       </Sheet>
 
       {state.error ? (

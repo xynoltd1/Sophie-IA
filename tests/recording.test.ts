@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAUT_AUDIO_RETENTION_DAYS,
+  DUREES_CONSERVATION,
   MAX_AUDIO_RETENTION_DAYS,
   callIsTest,
   canEnableRecording,
@@ -22,12 +24,35 @@ const base: RecordingPolicy = {
 };
 
 describe("politique d'enregistrement", () => {
-  it("plafonne la retention a 30 jours", () => {
-    expect(MAX_AUDIO_RETENTION_DAYS).toBe(30);
-    expect(clampRetentionDays(90)).toBe(30);
+  it("plafonne la retention a six mois", () => {
+    // ADR-062, qui remplace l ADR-013 : la duree devient un choix de
+    // l entreprise, jusqu a six mois. Le plafond reste aussi une contrainte en
+    // base, et c est elle qui garantit.
+    expect(MAX_AUDIO_RETENTION_DAYS).toBe(180);
+    expect(clampRetentionDays(90)).toBe(90);
+    expect(clampRetentionDays(180)).toBe(180);
+    expect(clampRetentionDays(365)).toBe(180);
     expect(clampRetentionDays(7)).toBe(7);
     expect(clampRetentionDays(0)).toBe(1);
+  });
+
+  it("une valeur illisible retombe sur le DEFAUT, pas sur le plafond", () => {
+    // Sinon un champ vide ou abime donnerait six mois de conservation a une
+    // entreprise qui n a rien demande.
+    expect(DEFAUT_AUDIO_RETENTION_DAYS).toBe(30);
     expect(clampRetentionDays(Number.NaN)).toBe(30);
+    expect(clampRetentionDays(Number.POSITIVE_INFINITY)).toBe(30);
+  });
+
+  it("chaque duree proposee dit a quoi elle sert", () => {
+    // Une duree ne se defend pas par elle-meme : elle se defend par l usage
+    // annonce. Un choix sans raison affichee est un choix indefendable.
+    expect(DUREES_CONSERVATION.map((d) => d.jours)).toEqual([30, 90, 180]);
+    for (const choix of DUREES_CONSERVATION) {
+      expect(choix.libelle.length).toBeGreaterThan(0);
+      expect(choix.usage.length).toBeGreaterThan(30);
+      expect(choix.jours).toBeLessThanOrEqual(MAX_AUDIO_RETENTION_DAYS);
+    }
   });
 
   it("refuse l'activation sans acceptation de la charte", () => {
@@ -44,8 +69,10 @@ describe("politique d'enregistrement", () => {
   it("calcule la date de purge", () => {
     const recorded = new Date("2026-09-07T10:00:00Z");
     expect(purgeDate(recorded, 30).toISOString()).toBe("2026-10-07T10:00:00.000Z");
-    // Une valeur hors plafond est ramenee a 30 jours, jamais au-dela.
-    expect(purgeDate(recorded, 365).toISOString()).toBe("2026-10-07T10:00:00.000Z");
+    // Six mois, le plafond, tombe au 6 mars.
+    expect(purgeDate(recorded, 180).toISOString()).toBe("2027-03-06T10:00:00.000Z");
+    // Une valeur hors plafond est ramenee a six mois, jamais au-dela.
+    expect(purgeDate(recorded, 365).toISOString()).toBe("2027-03-06T10:00:00.000Z");
   });
 });
 

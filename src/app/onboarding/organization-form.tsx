@@ -62,6 +62,25 @@ export function OrganizationForm() {
         </select>
       </Field>
 
+      {/* L'acceptation se fait en creant l'entreprise, et le texte est au-dessus
+          du bouton — pas derriere un lien, pas dans un ecran separe.
+
+          Pourquoi ici : jusqu'a l'ADR-062, l'artisan devait cocher une case
+          dans un ecran qu'il ne trouvait pas, et sans cette case rien n'etait
+          enregistre. Mesure du 10 decembre 2026 : cinquante appels en base,
+          zero enregistrement. Le produit ne faisait pas ce pour quoi il etait
+          achete, et personne ne savait pourquoi.
+
+          Mais l'acceptation elle-meme ne disparait pas : `create_organization`
+          en date la trace, et c'est cette date que `recording_allowed()` exige
+          avant d'enregistrer quoi que ce soit. */}
+      <p className="text-sm text-ink-soft">
+        En créant votre entreprise, vous acceptez que les appels reçus par Zeli
+        soient enregistrés et conservés 30 jours, puis supprimés
+        automatiquement. Vous pourrez changer cette durée, ou couper
+        l’enregistrement, dans Zeli → Enregistrement des appels.
+      </p>
+
       <Button type="submit" size="lg" loading={pending}>
         Continuer
       </Button>

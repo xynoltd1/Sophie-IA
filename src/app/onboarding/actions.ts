@@ -68,6 +68,15 @@ export async function createOrganization(
     org_country_calling_code: country.callingCode,
     org_timezone: country.timezone,
     org_locale: "fr",
+    // Le texte des conditions d'enregistrement est affiche au-dessus du bouton
+    // qui declenche cette action. En cliquant, l'artisan l'accepte, et la base
+    // en date la trace.
+    //
+    // Ce drapeau n'est pas une formalite : `recording_allowed()` refuse
+    // d'enregistrer tant que `recording_policy_accepted_at` est vide. Le
+    // passer vrai sans avoir montre le texte serait fabriquer une
+    // acceptation (ADR-062).
+    org_accepte_conditions: true,
   });
 
   if (error || !data) {

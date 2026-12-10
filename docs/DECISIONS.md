@@ -134,7 +134,11 @@ pas du code.
 ---
 
 ## ADR-013 — Enregistrement audio conservé 30 jours maximum
-**Date** 2026-09-07 · **Statut** acceptée · **Décidée par** le porteur du projet
+**Date** 2026-09-07 · **Statut** REMPLACÉE par l'ADR-062 le 2026-12-10 · **Décidée par** le porteur du projet
+
+> Le plafond de 30 jours est devenu un choix de l'entreprise, jusqu'à six mois.
+> Ce qui reste de cette décision : le défaut à 30 jours, la suppression
+> automatique, et le plafond écrit en base plutôt que dans le code.
 
 L'audio original des appels est conservé **30 jours au maximum**, puis supprimé
 automatiquement. La transcription, le résumé et l'extraction structurée survivent à cette
@@ -2328,3 +2332,99 @@ Une optimisation jugée inutile l'était peut-être simplement **masquée par un
 autre**. Avant d'annoncer qu'un correctif n'a rien donné, vérifier que les deux
 mesures sont comparables. Ici, comparer un premier appel d'outil à un
 troisième ne mesurait pas le même système.
+
+## ADR-062 — La conservation de l'audio est un choix, jusqu'à six mois
+
+**Date** : 2026-12-10 · **Statut** : accepté · **Remplace** : ADR-013
+
+### Ce qui a déclenché la décision
+
+Mesure sur la vraie base, le 10 décembre 2026 : **cinquante appels
+enregistrés, et `recording_status` à `NOT_APPLICABLE` sur les cinquante.**
+Aucun audio, depuis le premier jour.
+
+Ce n'était pas une panne. `recording_enabled` était faux et
+`recording_policy_accepted_at` vide, donc `recording_allowed()` répondait non,
+donc le serveur ne téléchargeait rien. Correct — et invisible. L'artisan devait
+cocher une case dans un écran qu'il ne trouvait pas, et son logiciel ne faisait
+pas ce pour quoi il l'avait acheté.
+
+Vapi, lui, gardait bien l'enregistrement de son côté. On ne le récupérait
+jamais.
+
+### Ce qui change
+
+**1. Le plafond passe de 30 jours à 180.** Le coût n'était pas l'argument : un
+artisan chargé — quinze appels par jour de trois minutes — représente environ
+onze gigaoctets en régime de croisière sur six mois, soit **environ 0,25 € par
+mois**.
+
+**2. La durée devient un choix, avec son usage écrit à côté :** 30 jours
+(vérifier un rendez-vous récent), 90 jours (un trimestre de chantiers et les
+réclamations post-facture), 6 mois (la preuve de ce qui a été convenu sur un
+travail saisonnier).
+
+C'est le cœur de la décision. Une durée ne se défend pas par elle-même, elle se
+défend par **l'usage annoncé**. « Vérifier un rendez-vous récent » ne justifie
+pas six mois ; « prouver ce qui a été convenu » les justifie. Un dentiste qui
+garde des plaintes de patients — donc des données de santé — et un serrurier
+qui se fait contester une intervention de l'automne n'ont ni le même besoin ni
+la même exposition.
+
+**3. Le défaut reste 30 jours.** Une entreprise qui n'a rien choisi ne doit pas
+se retrouver à garder six mois d'appels de tiers. Le défaut protège celui qui
+ne lit pas les réglages ; le choix sert celui qui en a besoin.
+
+**4. L'enregistrement est actif dès l'inscription**, parce que l'inscription
+porte l'acceptation : le texte est affiché au-dessus du bouton « Continuer », et
+`create_organization` date la trace.
+
+### Ce qui a été refusé
+
+**Enregistrer sans aucun accord.** La demande initiale était de supprimer
+l'accord et de ne garder que la suppression automatique. Deux accords étaient
+confondus :
+
+- celui de **l'artisan** — un sujet de contrat, qu'on peut effectivement régler
+  par les conditions du service à l'inscription ;
+- celui de **l'appelant** — le client du plombier, le patient du dentiste, qui
+  n'a rien signé. En Belgique, l'article 314bis du Code pénal ; en France,
+  l'article 226-1 ; et dans les deux cas le RGPD, qui exige une base légale
+  **et** d'informer la personne.
+
+Supprimer l'audio après six mois ne répare rien : la faute serait au moment de
+l'enregistrer, pas au moment de le garder. Et l'artisan est le responsable du
+traitement — c'est **lui** qui prendrait l'amende, à cause de notre logiciel.
+
+L'annonce reste donc obligatoire, et elle ne coûte presque rien : une phrase
+collée à l'accueil que l'artisan a écrit lui-même, avant ou après selon
+`notice_position`.
+
+**Remplir `recording_policy_accepted_at` par migration.** Cette colonne porte
+un fait : « cette entreprise a accepté, ce jour-là ». Y écrire une date par
+migration serait fabriquer une acceptation qui n'a pas eu lieu. Les entreprises
+déjà créées passent par leur écran.
+
+### Une erreur de conception attrapée par la vraie base
+
+Première version de la migration : `alter column recording_enabled set default
+true`. La base a refusé. La contrainte
+`organizations_recording_requires_policy`, posée par la migration 0006,
+interdit `recording_enabled = true` tant que l'acceptation est vide.
+
+Elle avait raison, et on ne la touche pas : elle dit en base ce que la loi dit.
+« Actif par défaut » ne veut donc pas dire « vrai par défaut dans la colonne »,
+mais : toute entreprise créée par l'inscription normale a l'enregistrement
+actif, parce que les deux colonnes sont écrites **ensemble, dans le même
+insert**. L'état « enregistre sans avoir accepté » devient impossible à
+produire.
+
+Sans le banc PostgreSQL réel (`scripts/base-locale.sh`), cette erreur serait
+partie en production.
+
+### Ce qui reste à faire, et qui n'est pas du code
+
+Le texte de l'annonce doit être validé par un avocat, pour la Belgique et pour
+la France. La consigne à lui donner n'est pas « ce texte est-il bon » mais
+**« quelle est la version la plus courte qui soit en règle »** : plus l'annonce
+est courte, moins l'appel sonne comme une notice juridique.

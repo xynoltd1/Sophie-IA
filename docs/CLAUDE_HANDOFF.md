@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.57.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
+**Version** 0.58.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -1284,3 +1284,51 @@ Pendant la phrase d accueil, pas pendant la conversation. La route
 
 Il faut frapper CETTE route : sur Vercel chaque route est sa propre fonction,
 donc reveiller `/api/voice/tools/manifest` ne reveille pas `/api/voice/tools`.
+
+
+## Lecon de la 0.58.0 — un refus correct et invisible reste un produit casse
+
+Cinquante appels en base, `recording_status` a NOT_APPLICABLE sur les
+cinquante. Aucun audio depuis le premier jour.
+
+Le code etait juste. `recording_enabled` etait faux, l acceptation vide, donc
+`recording_allowed()` repondait non et le serveur ne telechargeait rien. Il
+ecrivait meme la bonne valeur : NOT_APPLICABLE veut dire « il n y avait rien a
+faire », pas « ca a echoue ».
+
+Mais l artisan devait cocher une case dans un ecran qu il ne trouvait pas, et
+son logiciel ne faisait pas ce pour quoi il l avait achete. Personne ne pouvait
+le deviner : aucune erreur, aucune alerte, un etat parfaitement correct.
+
+### Le reflexe a garder
+
+Quand une fonctionnalite majeure ne marche pas et qu aucune erreur n apparait,
+chercher un garde-fou qui fait son travail — pas un bug. Et se demander qui
+etait cense lever ce garde-fou, et s il avait le moyen de le savoir.
+
+Un verrou legitime qui bloque silencieusement doit se voir dans l interface, la
+ou l utilisateur regarde, pas dans un ecran separe.
+
+### La ligne qui ne se franchit pas
+
+`recording_policy_accepted_at` porte un fait : « cette entreprise a accepte, ce
+jour-la ». Aucune migration ne doit la remplir pour les lignes existantes. Une
+date fabriquee est un faux dans un registre juridique, et c est la seule chose
+de ce lot que je refuserais de coder meme si on me le demandait.
+
+Les entreprises deja creees passent par leur ecran. Les nouvelles acceptent en
+creant leur entreprise, et les deux colonnes — acceptation et activation —
+s ecrivent ENSEMBLE dans le meme insert, pour que l etat « enregistre sans
+avoir accepte » soit impossible a produire.
+
+### Ce que la vraie base a rattrape
+
+Premiere version de la migration : `alter column recording_enabled set default
+true`. Refusee par la contrainte
+`organizations_recording_requires_policy` (migration 0006), qui interdit
+l activation sans acceptation.
+
+Elle avait raison. « Actif par defaut » ne veut pas dire « vrai par defaut dans
+la colonne » : ca veut dire que l inscription ecrit les deux colonnes ensemble.
+
+Sans `scripts/base-locale.sh`, cette erreur partait en production.
