@@ -2575,3 +2575,89 @@ de chef d'entreprise, et elle est **écrite**. C'était le but.
 Pour un vrai client, l'annonce doit être validée pour la Belgique et pour la
 France. La demande à faire au juriste n'est pas « ce texte convient-il » mais
 **« quelle est la version la plus courte qui soit en règle »**.
+
+## ADR-065 — La mention d'enregistrement se place dans la phrase, pas à côté
+
+**Date** : 2026-12-10 · **Statut** : accepté
+
+### Le problème
+
+Le texte de repli faisait vingt-trois mots, soit **environ neuf secondes**
+ajoutées à l'accueil. Mesure sur de vrais appels du 9 et 10 décembre :
+l'appelant coupe la parole au bout de deux secondes. Neuf secondes de notice
+avant de pouvoir dire pourquoi on téléphone, c'est un raccroché.
+
+Et la mention ne pouvait aller qu'**avant** ou **après** l'accueil :
+
+> …Comment puis-je vous aider ? Cet appel est enregistré…
+
+On pose une question, puis on continue de parler : l'appelant ne sait plus si
+c'est son tour.
+
+> Cet appel est enregistré… Cabinet dentaire Dupont, bonjour…
+
+On ouvre un appel sur du juridique.
+
+La bonne place est **au milieu**, et aucune des deux positions ne la permettait.
+
+### Ce qui a été proposé, et refusé
+
+Supprimer le mécanisme, et écrire la phrase en dur dans l'accueil de chaque
+artisan. Trois raisons de refuser :
+
+- un artisan réécrit son accueil, efface la phrase sans comprendre à quoi elle
+  servait, et **enregistre sans prévenir** — illégal, et silencieux ;
+- l'enregistrement est coupé, mais l'accueil continue de dire « cet appel est
+  enregistré » : un mensonge à l'appelant, tout aussi faux qu'une omission ;
+- le juriste change un mot → il faut rouvrir **chaque** fiche à la main. À dix
+  clients c'est pénible ; à deux cents c'est impossible, et des textes périmés
+  restent en production sans qu'on sache lesquels.
+
+Ce dernier point est décisif pour un SaaS : tout l'intérêt du texte par pays
+est qu'un changement juridique touche tout le monde en une fois.
+
+### La décision
+
+Une variable `{annonce}`, comme `{entreprise}` ou `{moment}`.
+
+```
+{entreprise}, {moment}. {assistante} à l'appareil, assistante virtuelle.
+{annonce} Que puis-je pour vous ?
+```
+
+**L'artisan décide OÙ la phrase tombe ; le système décide LAQUELLE, et SI elle
+tombe.**
+
+Trois garanties conservées :
+
+- enregistrement éteint → `{annonce}` devient vide, et le nettoyage de
+  ponctuation referme la phrase. Zeli ne dit jamais qu'un appel est enregistré
+  quand il ne l'est pas ;
+- le texte vient du modèle validé du pays, jamais de la fiche de l'entreprise ;
+- **filet de sécurité** : une formule sans `{annonce}` reçoit la mention au
+  bout, comme avant. Moins joli, mais présent. Une obligation ne peut pas
+  dépendre de ce qu'un client a pensé à garder.
+
+### Et le bon réglage est celui qu'on obtient en ne faisant rien
+
+`{annonce}` est **dans les formules par défaut**, avant la question. L'artisan
+qui ne touche à rien obtient une phrase naturelle sans jamais savoir qu'une
+variable existe.
+
+Pour celui qui veut changer la forme : des boutons écrivent la variable à la
+place du curseur, avec un nom en français — « + Nom de l'entreprise », « +
+Mention d'enregistrement ». Lire « Variables disponibles — {entreprise} » sous
+un champ est du langage d'informaticien ; l'artisan est un plombier sur un
+chantier, il ne devine pas qu'il faut les taper, accolades comprises, sans
+faute de frappe.
+
+### La question à poser au juriste
+
+Pas « ce texte convient-il », mais :
+
+> Quelle est la formulation la plus courte qui soit en règle en Belgique et en
+> France ? Et peut-on retirer la mention du droit d'opposition de l'annonce
+> parlée, si l'assistante le gère quand le client le demande ?
+
+Ces deux questions valent cinq secondes sur chaque appel, au même prix de
+consultation qu'une question vague.

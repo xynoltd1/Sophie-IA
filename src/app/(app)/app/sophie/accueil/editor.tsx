@@ -8,6 +8,7 @@ import {
   composerAccueil,
   LONGUEUR_MAX,
   MODELE_PAR_DEFAUT,
+  porteAnnonce,
   premierMessage,
   VARIABLES,
   verifierModele,
@@ -35,6 +36,70 @@ export interface AccueilInitial {
   /** L'annonce d'enregistrement réellement due, ou null. */
   annonce: string | null;
   modifiable: boolean;
+}
+
+/**
+ * Les boutons qui ecrivent une variable a la place du curseur.
+ *
+ * Lire « Variables disponibles — {entreprise}, {moment} » sous un champ est du
+ * langage d'informaticien. L'artisan est un plombier sur un chantier : il ne
+ * devine pas qu'il faut les TAPER, accolades comprises, sans faute de frappe.
+ *
+ * Un bouton par variable, avec son nom en francais. Il clique, c'est ecrit.
+ */
+function BoutonsVariables({
+  champ,
+  value,
+  onChange,
+}: {
+  champ: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  function inserer(cle: string) {
+    const zone = document.getElementById(champ) as HTMLTextAreaElement | null;
+    const jeton = `{${cle}}`;
+
+    // Sans curseur connu — le champ n'a jamais eu le focus — on ajoute au
+    // bout plutot que de ne rien faire.
+    if (!zone) {
+      onChange(`${value} ${jeton}`.trim());
+      return;
+    }
+
+    const debut = zone.selectionStart ?? value.length;
+    const fin = zone.selectionEnd ?? value.length;
+    const avant = value.slice(0, debut);
+    const apres = value.slice(fin);
+
+    // Une espace de chaque cote si elle manque : sans ca, cliquer deux fois
+    // d'affilee colle deux variables, et Zeli prononce « ZeliMartin ».
+    const gauche = avant && !avant.endsWith(" ") ? `${avant} ` : avant;
+    const droite = apres && !apres.startsWith(" ") ? ` ${apres}` : apres;
+
+    onChange(`${gauche}${jeton}${droite}`);
+
+    requestAnimationFrame(() => {
+      zone.focus();
+      const position = gauche.length + jeton.length;
+      zone.setSelectionRange(position, position);
+    });
+  }
+
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5">
+      {VARIABLES.map((v) => (
+        <button
+          key={v.cle}
+          type="button"
+          onClick={() => inserer(v.cle)}
+          className="min-h-11 rounded-control border border-line bg-paper px-3 text-sm text-ink-soft"
+        >
+          + {v.libelle}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function Zone({
@@ -106,9 +171,11 @@ export function EditeurAccueil({ initial }: { initial: AccueilInitial }) {
           assistante: assistante.trim() || ASSISTANTE_PAR_DEFAUT,
           metier: initial.metier,
           moment: apercu,
+          annonce: initial.annonce,
         }),
         annonce: initial.annonce,
         position,
+        dejaPlacee: porteAnnonce(modeleActif),
       }),
     [
       modeleActif,
@@ -205,9 +272,11 @@ export function EditeurAccueil({ initial }: { initial: AccueilInitial }) {
             placeholder={MODELE_PAR_DEFAUT}
           />
         </Field>
-        <p className="mt-1 text-sm text-ink-soft">
-          Vide : la formule par défaut sert. Variables disponibles —{" "}
-          {VARIABLES.map((v) => `{${v.cle}}`).join(", ")}.
+        <BoutonsVariables champ="greeting" value={base} onChange={setBase} />
+        <p className="mt-2 text-sm text-ink-soft">
+          Laissez vide et la formule par défaut sert — elle place déjà tout au
+          bon endroit. « Mention d’enregistrement » disparaît toute seule quand
+          l’enregistrement est éteint.
         </p>
       </div>
 

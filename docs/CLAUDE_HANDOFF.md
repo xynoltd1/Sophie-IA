@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.60.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
+**Version** 0.61.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -1412,3 +1412,39 @@ Modifier un texte valide annule sa validation. Sans elle, un texte lu par un
 juriste puis reecrit garderait sa case cochee, et le produit enregistrerait sur
 la foi d une validation perimee. A reprendre partout ou un contenu valide peut
 etre modifie apres coup.
+
+
+## Lecon de la 0.61.0 — le bon reglage est celui qu on obtient en ne faisant rien
+
+La mention d enregistrement faisait neuf secondes et ne pouvait aller qu avant
+ou apres l accueil. Le porteur du projet a propose de supprimer le mecanisme et
+d ecrire la phrase en dur dans l accueil de chaque artisan.
+
+Refuse, pour une raison de SaaS : le jour ou le juriste change un mot, il
+faudrait rouvrir chaque fiche a la main, sans jamais savoir lesquelles ont ete
+oubliees. Un texte perime resterait en production sans trace.
+
+La bonne reponse etait une variable `{annonce}` : l artisan decide OU la phrase
+tombe, le systeme decide LAQUELLE et SI elle tombe.
+
+### Les deux reflexes a garder
+
+**1. Quand une demande vise a supprimer un mecanisme, chercher d abord ce qui
+rend ce mecanisme penible.** Ici ce n etait pas le mecanisme : c etait mon
+texte de repli, deux phrases la ou une suffisait. La demande pointait le bon
+symptome et la mauvaise cause.
+
+**2. Un reglage obligatoire doit etre dans le DEFAUT, pas dans la
+documentation.** `{annonce}` est dans les formules par defaut, avant la
+question. L artisan qui ne touche a rien obtient la bonne phrase sans jamais
+savoir qu une variable existe.
+
+Corollaire : afficher « Variables disponibles — {entreprise}, {moment} » sous
+un champ n est pas une aide, c est du langage d informaticien. Un bouton qui
+ecrit la variable au curseur, avec un nom en francais, l est.
+
+### Le filet qui ne se retire jamais
+
+Une formule sans `{annonce}` recoit quand meme la mention, au bout. Moins joli,
+mais present. **Une obligation legale ne peut pas dependre de ce qu un client a
+pense a garder dans un champ libre.**

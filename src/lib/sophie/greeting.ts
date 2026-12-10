@@ -28,22 +28,45 @@
  * serait notre faute, pas celle du client.
  */
 
-/** Les variables utilisables dans une formule d'accueil. */
+/**
+ * Les variables utilisables dans une formule d'accueil.
+ *
+ * `libelle` est ce que l'artisan lit sur le bouton qui l'insère. Lire
+ * « Variables disponibles — {entreprise}, {moment} » sous un champ est du
+ * langage d'informaticien : un plombier ne devine pas qu'il faut les TAPER.
+ */
 export const VARIABLES = [
-  { cle: "entreprise", exemple: "Martin Plomberie" },
-  { cle: "assistante", exemple: "Zeli" },
-  { cle: "metier", exemple: "plomberie" },
-  { cle: "moment", exemple: "bonjour / bonsoir" },
+  { cle: "entreprise", libelle: "Nom de l'entreprise", exemple: "Martin Plomberie" },
+  { cle: "assistante", libelle: "Nom de l'assistante", exemple: "Zeli" },
+  { cle: "metier", libelle: "Métier", exemple: "plomberie" },
+  { cle: "moment", libelle: "Bonjour / bonsoir", exemple: "bonjour / bonsoir" },
+  {
+    cle: "annonce",
+    libelle: "Mention d'enregistrement",
+    exemple: "Cet appel est enregistré.",
+  },
 ] as const;
 
 export type CleVariable = (typeof VARIABLES)[number]["cle"];
 
+/**
+ * La formule par défaut porte `{annonce}` DÈS LE DÉPART, et c'est le point.
+ *
+ * Le bon réglage doit être celui qu'on obtient en ne faisant rien. Un artisan
+ * qui ne touche à rien obtient une phrase naturelle, avec la mention au bon
+ * endroit — avant la question, jamais après. Les variables ne servent qu'à
+ * celui qui veut changer la forme.
+ *
+ * Après la question serait une faute d'oreille : on demande « comment puis-je
+ * vous aider ? », l'appelant commence à répondre, et Zeli parle encore.
+ */
 export const MODELE_PAR_DEFAUT =
-  "{entreprise}, {moment}. Je suis {assistante}, votre assistante virtuelle. Comment puis-je vous aider ?";
+  "{entreprise}, {moment}. Je suis {assistante}, votre assistante virtuelle. " +
+  "{annonce} Comment puis-je vous aider ?";
 
 export const MODELE_HORS_HORAIRES =
   "{entreprise}, {moment}. Je suis {assistante}, votre assistante virtuelle. " +
-  "Le bureau est fermé, mais je prends votre demande et je la transmets.";
+  "{annonce} Le bureau est fermé, mais je prends votre demande et je la transmets.";
 
 /** Phrase ajoutée quand la formule saisie oublie de dire que c'est une machine. */
 export const MENTION_IA = "Je suis une assistante virtuelle.";
@@ -94,6 +117,19 @@ export interface EntreesAccueil {
   /** Le métier, pour les formules qui le mentionnent. Facultatif. */
   metier?: string | null;
   moment: Moment;
+  /**
+   * La mention d'enregistrement, quand il y en a une.
+   *
+   * Vide ou absente quand l'enregistrement est éteint : `{annonce}` disparaît
+   * alors de la phrase, et le nettoyage de ponctuation la referme. Zeli ne dit
+   * JAMAIS qu'un appel est enregistré quand il ne l'est pas — l'inverse d'une
+   * omission, et tout aussi faux.
+   *
+   * Sa valeur ne vient pas de la fiche de l'entreprise : elle vient du texte
+   * validé pour son pays. L'artisan décide OÙ la phrase tombe ; le système
+   * décide LAQUELLE, et SI elle tombe.
+   */
+  annonce?: string | null;
 }
 
 /**
@@ -111,6 +147,7 @@ export function composerAccueil(entrees: EntreesAccueil): string {
     assistante: entrees.assistante.trim(),
     metier: (entrees.metier ?? "").trim(),
     moment: salutation(entrees.moment),
+    annonce: (entrees.annonce ?? "").trim(),
   };
 
   let texte = modele.replace(/\{([a-zA-Zéè_]+)\}/g, (brut, nom: string) => {
@@ -218,13 +255,36 @@ export function premierMessage(params: {
   accueil: string;
   annonce?: string | null;
   position: "APRES_ACCUEIL" | "AVANT_ACCUEIL";
+  /**
+   * Vrai quand la formule portait `{annonce}` : la mention est déjà DANS la
+   * phrase, à l'endroit choisi par l'artisan. La recoller au bout la dirait
+   * deux fois.
+   */
+  dejaPlacee?: boolean;
 }): string {
+  if (params.dejaPlacee) return params.accueil;
+
   const annonce = (params.annonce ?? "").trim();
   if (!annonce) return params.accueil;
 
   return params.position === "AVANT_ACCUEIL"
     ? `${annonce} ${params.accueil}`.trim()
     : `${params.accueil} ${annonce}`.trim();
+}
+
+/**
+ * La formule place-t-elle elle-même la mention d'enregistrement ?
+ *
+ * C'est le filet de sécurité de la variable `{annonce}`. Un artisan peut
+ * réécrire son accueil et effacer le mot sans comprendre à quoi il servait —
+ * il n'a aucune raison de le savoir. Dans ce cas la mention repart à la fin,
+ * comme avant la variable.
+ *
+ * Moins joli. Mais présent, et c'est tout ce qui compte pour la loi : une
+ * obligation ne peut pas dépendre de ce qu'un client a pensé à garder.
+ */
+export function porteAnnonce(modele: string | null | undefined): boolean {
+  return /\{annonce\}/i.test(modele ?? "");
 }
 
 /**

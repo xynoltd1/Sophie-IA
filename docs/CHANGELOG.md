@@ -3,6 +3,67 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.61.0] — 2026-12-10 — La mention d'enregistrement entre dans la phrase
+
+Le texte de repli faisait vingt-trois mots : **environ neuf secondes** ajoutées
+à l'accueil. Sur les vrais appels, l'appelant coupe la parole au bout de deux
+secondes.
+
+Et la mention ne pouvait aller qu'avant ou après l'accueil. Après, on pose
+« comment puis-je vous aider ? » puis on continue de parler. Avant, on ouvre
+l'appel sur du juridique. La bonne place est **au milieu**.
+
+### Ce qui change
+
+Une variable `{annonce}`, comme `{entreprise}` :
+
+```
+{entreprise}, {moment}. {assistante} à l'appareil, assistante virtuelle.
+{annonce} Que puis-je pour vous ?
+```
+
+> Cabinet dentaire Dupont, bonjour. Zeli à l'appareil, assistante virtuelle.
+> Cet appel est enregistré ; dites-le-moi si vous préférez que non. Que
+> puis-je pour vous ?
+
+**L'artisan décide où la phrase tombe ; le système décide laquelle, et si elle
+tombe.**
+
+Enregistrement éteint → `{annonce}` devient vide et la phrase se referme
+proprement. Zeli ne dit jamais qu'un appel est enregistré quand il ne l'est
+pas.
+
+### Ce qui a été refusé
+
+Écrire la phrase en dur dans l'accueil de chaque artisan. Un artisan qui
+réécrit son accueil l'effacerait sans comprendre — et enregistrerait sans
+prévenir. Et le jour où le juriste change un mot, il faudrait rouvrir chaque
+fiche sans jamais savoir lesquelles ont été oubliées.
+
+Le filet reste : une formule sans `{annonce}` reçoit la mention au bout, comme
+avant. Moins joli, mais présent (ADR-065).
+
+### Et personne n'a besoin de le savoir
+
+`{annonce}` est **déjà dans les formules par défaut**, avant la question.
+L'artisan qui ne touche à rien obtient la bonne phrase sans jamais voir une
+variable.
+
+Pour les autres : des boutons écrivent la variable à la place du curseur, avec
+un nom en français — « + Nom de l'entreprise », « + Mention d'enregistrement ».
+Plus d'accolades à taper.
+
+### Vérifié
+
+802 tests, 22 ignorés — typecheck, lint, audit et build verts. Treize nouveaux
+cas, dont celui qui vérifie qu'une mention n'est jamais dite deux fois, et
+celui qui vérifie qu'elle disparaît sans laisser de double espace.
+
+### À faire de ton côté
+
+Pousser et déployer. Puis dans l'écran Annonces d'enregistrement, remplacer le
+texte belge par la version courte, et le valider.
+
 ## [0.60.0] — 2026-12-10 — L'écran qui manquait pour valider une annonce
 
 Enregistrement activé, acceptation datée, 30 jours de conservation — et

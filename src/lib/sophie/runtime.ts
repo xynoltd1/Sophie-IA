@@ -7,6 +7,7 @@ import {
   composerAccueil,
   modelePourMoment,
   momentDeLaJournee,
+  porteAnnonce,
   premierMessage,
   type Moment,
 } from "./greeting";
@@ -199,28 +200,17 @@ export async function accueilPourNumero(
   const entreprise =
     ligne.spoken_name?.trim() || ligne.organization_name.trim();
 
-  const accueil = composerAccueil({
-    modele: modelePourMoment({
-      base: ligne.greeting,
-      matin: ligne.greeting_morning,
-      soir: ligne.greeting_evening,
-      horsHoraires: ligne.greeting_closed,
-      moment,
-      ouvert: options.ouvert ?? true,
-    }),
-    entreprise,
-    assistante: ligne.assistant_name,
-    metier: ligne.profession_label,
-    moment,
-  });
-
   // L'arbitrage métier/entreprise est fait par la fonction en base : le code
   // ne le refait pas, il ne peut donc pas le faire autrement.
   const lieu = lieuRetenu(ligne.service_location, null);
 
-  // L'annonce légale est calculée à part. `buildAnnouncement` interroge
-  // `recording_allowed()`, qui refuse tant que le texte du pays n'a pas été
-  // validé : on ne décide rien ici.
+  // L'annonce légale est calculée AVANT l'accueil, et c'est l'ordre qui
+  // compte : depuis la variable `{annonce}`, la formule peut la placer
+  // elle-même, au milieu d'une phrase. Il faut donc la connaître avant de
+  // composer.
+  //
+  // `buildAnnouncement` interroge `recording_allowed()`, qui refuse tant que
+  // le texte du pays n'a pas été validé juridiquement : on ne décide rien ici.
   const annonceComplete = await buildAnnouncement({
     organizationId: ligne.organization_id,
     organizationName: entreprise,
@@ -236,6 +226,24 @@ export async function accueilPourNumero(
   const annonce = annonceComplete.mentionsRecording
     ? partieEnregistrement(annonceComplete.text)
     : null;
+
+  const modele = modelePourMoment({
+    base: ligne.greeting,
+    matin: ligne.greeting_morning,
+    soir: ligne.greeting_evening,
+    horsHoraires: ligne.greeting_closed,
+    moment,
+    ouvert: options.ouvert ?? true,
+  });
+
+  const accueil = composerAccueil({
+    modele,
+    entreprise,
+    assistante: ligne.assistant_name,
+    metier: ligne.profession_label,
+    moment,
+    annonce,
+  });
 
   const position =
     ligne.notice_position === "AVANT_ACCUEIL"
@@ -261,7 +269,13 @@ export async function accueilPourNumero(
       moment,
       accueil,
       annonce,
-      premierMessage: premierMessage({ accueil, annonce, position }),
+      premierMessage: premierMessage({
+        accueil,
+        annonce,
+        position,
+        // La formule l'a déjà placée : la recoller au bout la dirait deux fois.
+        dejaPlacee: porteAnnonce(modele),
+      }),
       annonceValidee: annonceComplete.legallyValidated,
       mentionneEnregistrement: annonceComplete.mentionsRecording,
       comportement: ligne.behavior_notes,
