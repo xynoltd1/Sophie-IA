@@ -3,6 +3,63 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.60.0] — 2026-12-10 — L'écran qui manquait pour valider une annonce
+
+Enregistrement activé, acceptation datée, 30 jours de conservation — et
+toujours `NOT_APPLICABLE`.
+
+La raison était correcte. « Cabinet dentaire Dupont » n'est pas une
+organisation d'essai : ses appels sont de vrais appels, et pour un vrai appel
+l'annonce lue à l'appelant doit être **validée juridiquement**. Celle de
+Belgique est un texte provisoire.
+
+J'ai d'abord proposé de marquer l'organisation comme organisation d'essai. **Ça
+a été refusé, et à raison** : tester dans un mode spécial ne prouve rien sur ce
+que vivra un vrai client.
+
+### Le vrai manque
+
+La table des annonces existe depuis septembre, avec une contrainte qui interdit
+de marquer un texte validé sans dire par qui et quand. Le modèle de données
+avait anticipé ce moment.
+
+Mais aucun écran ne la servait. Lever le verrou demandait un `UPDATE` en SQL :
+un acte juridique posé par une commande anonyme.
+
+### Ce qui change
+
+Un écran dans l'administration de la plateforme, avec trois règles :
+
+- **Valider exige un nom** — qui prend la responsabilité du texte ;
+- **la date n'est jamais saisie** — le serveur la pose, et le formulaire n'a
+  aucun champ de date ;
+- **modifier le texte annule la validation** — un texte lu par un juriste puis
+  réécrit n'est plus le texte qu'il a lu.
+
+Cocher et réécrire dans le même geste est impossible : le bloc de validation
+disparaît dès que le texte bouge. Les deux sens sont journalisés.
+
+### Où passe la ligne
+
+Ce n'est pas un contournement du verrou, c'est son interface. Je refuse
+toujours de poser ce drapeau par un SQL anonyme, comme je refuse de fabriquer
+une date d'acceptation. La différence est ce qui reste écrit : un nom, une date
+posée par le serveur, une référence, une entrée d'audit (ADR-064).
+
+### Vérifié
+
+789 tests, 22 ignorés — typecheck, lint, audit et build verts.
+
+### À faire de ton côté
+
+Pousser, déployer. L'écran est dans l'administration, sous « Annonces
+d'enregistrement ». Il te faut être administratrice de la plateforme :
+
+```sql
+update public.profiles set is_platform_admin = true
+where id = (select id from auth.users where email = 'xynoltd@gmail.com');
+```
+
 ## [0.59.0] — 2026-12-10 — Le type mentait sur ce que la base rendait
 
 Signalé dans la foulée de la 0.58.0 : on coche « conserver l'enregistrement »,

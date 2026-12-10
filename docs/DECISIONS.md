@@ -2502,3 +2502,76 @@ exception dans les journaux n'aurait rien donné.
 
 Quand une fonctionnalité ne marche pas et que rien ne casse, le suspect n'est
 pas une panne : c'est une hypothèse que personne n'a jamais vérifiée.
+
+## ADR-064 — Valider une annonce est un geste qui porte un nom
+
+**Date** : 2026-12-10 · **Statut** : accepté
+
+### Le constat
+
+« Cabinet dentaire Dupont » a l'enregistrement activé, l'acceptation datée du
+10/12 à 09h53, 30 jours de conservation. Et `recording_status` reste à
+`NOT_APPLICABLE`.
+
+La raison est correcte : l'organisation n'est pas une organisation d'essai, ses
+appels sont donc traités comme réels, et `recording_allowed()` exige pour un
+appel réel une annonce **validée juridiquement**. Celle de Belgique est un
+texte provisoire.
+
+La première réponse proposée était de marquer l'organisation comme
+organisation d'essai. **Le porteur du projet l'a refusée, et avait raison** :
+tester dans un mode spécial ne prouve rien sur ce que vivra un vrai client. Un
+produit se teste dans l'état où il sera vendu.
+
+### Le vrai manque
+
+La table `recording_notice_templates` existe depuis la migration 0007, avec une
+contrainte qui interdit de marquer un texte validé sans dire **par qui** et
+**quand**. Le modèle de données avait anticipé exactement ce moment.
+
+Mais aucun écran ne la servait. Le seul moyen de lever le verrou était un
+`UPDATE` en SQL : un acte juridique posé par une commande anonyme, sans nom,
+sans date réelle, sans trace.
+
+### La décision
+
+Un écran de l'administration de la plateforme, `/admin/annonces`, avec trois
+règles.
+
+**Valider exige un nom.** Qui prend la responsabilité de ce texte — un cabinet,
+un juriste, une personne. Pas « coché par quelqu'un, un jour ».
+
+**La date n'est jamais saisie.** Le serveur la pose au moment où la case est
+cochée. Une date de validation qu'on peut taper n'est pas une preuve, et le
+formulaire ne contient aucun champ de date.
+
+**Modifier le texte annule la validation.** C'est la règle qui compte le plus.
+Un texte lu par un juriste, puis réécrit, n'est plus le texte qu'il a lu — et
+sans cette règle la case resterait cochée, personne ne s'en apercevrait, et le
+produit enregistrerait des appels sur la foi d'une validation périmée.
+
+Cocher et réécrire dans le même geste est impossible : le bloc de validation
+disparaît dès que le texte bouge.
+
+Les deux sens sont journalisés, `RECORDING_NOTICE_VALIDATED` et
+`RECORDING_NOTICE_INVALIDATED`. On doit pouvoir répondre, des mois plus tard, à
+« qui a décidé, et quand ».
+
+### Où passe la ligne
+
+Ce n'est pas un contournement du verrou, c'est son interface.
+
+Je refuse toujours de poser `is_legally_validated` à vrai par une migration ou
+un SQL anonyme — comme je refuse de fabriquer une date d'acceptation
+(ADR-062). La différence tient à ce qui est enregistré : un `UPDATE` ne dit
+rien, cet écran enregistre un nom, une date posée par le serveur, une référence
+et une entrée d'audit.
+
+Si le porteur du projet valide avant d'avoir vu un juriste, c'est sa décision
+de chef d'entreprise, et elle est **écrite**. C'était le but.
+
+### Ce qui reste vrai
+
+Pour un vrai client, l'annonce doit être validée pour la Belgique et pour la
+France. La demande à faire au juriste n'est pas « ce texte convient-il » mais
+**« quelle est la version la plus courte qui soit en règle »**.

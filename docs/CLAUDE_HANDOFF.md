@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.59.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
+**Version** 0.60.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -1373,3 +1373,42 @@ aucune erreur. Chercher une exception dans les journaux n aurait rien donne.
 
 **Quand une fonctionnalite ne marche pas et que rien ne casse, le suspect n est
 pas une panne : c est une hypothese que personne n a jamais verifiee.**
+
+
+## Lecon de la 0.60.0 — un verrou correct merite une interface, pas un contournement
+
+L enregistrement ne partait pas sur « Cabinet dentaire Dupont » alors que tout
+semblait regle. La cause : l organisation n est pas une organisation d essai,
+donc ses appels sont REELS, donc `recording_allowed()` exige une annonce
+validee juridiquement — et celle de Belgique est provisoire.
+
+Ma premiere proposition a ete de marquer l organisation comme organisation
+d essai. **Refusee par le porteur du projet, et a raison** : tester dans un
+mode special ne prouve rien sur ce que vivra un vrai client.
+
+### Le reflexe a garder
+
+Quand un verrou legitime bloque, la question n est pas « comment passer
+autour » mais « qui est cense le lever, et a-t-il un moyen de le faire ».
+
+Ici la table `recording_notice_templates` existait depuis septembre, avec une
+contrainte exigeant un nom et une date pour toute validation. Le modele avait
+anticipe le moment. Il manquait seulement l ecran, et son absence transformait
+un acte juridique en `UPDATE` anonyme.
+
+### La ligne, pour les prochaines fois
+
+Je ne pose pas `is_legally_validated` ni `recording_policy_accepted_at` par
+migration ou par SQL anonyme. Mais construire l interface qui permet a
+l utilisateur de poser ces drapeaux EN LAISSANT UNE TRACE — un nom, une date
+posee par le serveur, une reference, une entree d audit — n est pas un
+contournement : c est le travail.
+
+La difference tient a ce qui reste ecrit apres le geste.
+
+### La regle la plus utile de cet ecran
+
+Modifier un texte valide annule sa validation. Sans elle, un texte lu par un
+juriste puis reecrit garderait sa case cochee, et le produit enregistrerait sur
+la foi d une validation perimee. A reprendre partout ou un contenu valide peut
+etre modifie apres coup.

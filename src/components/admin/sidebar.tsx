@@ -71,6 +71,12 @@ export const RUBRIQUES: readonly Rubrique[] = [
       "M3 8h18v12H3zM8 8V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V8M3 13h18",
   },
   {
+    href: "/admin/annonces",
+    libelle: "Annonces d'enregistrement",
+    groupe: "clients",
+    icone: "M12 3v10M12 16v.5M5 8a7 7 0 0 1 14 0v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z",
+  },
+  {
     href: "/admin/plans",
     libelle: "Offres et abonnements",
     groupe: "clients",
