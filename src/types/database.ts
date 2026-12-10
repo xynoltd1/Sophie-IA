@@ -44,9 +44,13 @@ export interface OrganizationRow {
   currency: string;
   onboarding_step: OnboardingStep;
   onboarding_completed_at: string | null;
-  /** Enregistrement audio des appels. Desactive par defaut. */
+  /**
+   * Enregistrement audio des appels. Mis a vrai a l inscription, quand
+   * l artisan accepte les conditions (ADR-062). Le defaut de colonne reste
+   * faux : une contrainte en base interdit vrai sans acceptation datee.
+   */
   recording_enabled: boolean;
-  /** Conservation de l'audio original, en jours. Plafonne a 30 en base. */
+  /** Conservation de l'audio original, en jours. 30 par defaut, 180 au plus. */
   audio_retention_days: number;
   recording_notice_required: boolean;
   recording_notice_text: string | null;
@@ -97,9 +101,13 @@ export interface MyOrganizationRow {
   role: MemberRole;
   onboarding_step: OnboardingStep;
   onboarding_completed_at: string | null;
-  /** Enregistrement audio des appels. Desactive par defaut. */
+  /**
+   * Enregistrement audio des appels. Mis a vrai a l inscription, quand
+   * l artisan accepte les conditions (ADR-062). Le defaut de colonne reste
+   * faux : une contrainte en base interdit vrai sans acceptation datee.
+   */
   recording_enabled: boolean;
-  /** Conservation de l'audio original, en jours. Plafonne a 30 en base. */
+  /** Conservation de l'audio original, en jours. 30 par defaut, 180 au plus. */
   audio_retention_days: number;
   recording_notice_required: boolean;
   recording_notice_text: string | null;

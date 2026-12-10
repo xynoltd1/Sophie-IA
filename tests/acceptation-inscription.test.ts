@@ -92,3 +92,31 @@ describe("ce que la migration ne doit pas faire", () => {
     expect(SQL).toContain("select 180;");
   });
 });
+
+describe("les entreprises deja creees sont relancees, pas forcees", () => {
+  const BANDEAU = readFileSync("src/app/(app)/bandeau-enregistrement.tsx", "utf8");
+  const LAYOUT = readFileSync("src/app/(app)/layout.tsx", "utf8");
+
+  it("le bandeau ne s affiche que si l acceptation manque", () => {
+    expect(BANDEAU).toContain("org.recording_policy_accepted_at !== null");
+    expect(BANDEAU).toContain("if (dejaAccepte || !responsable) return null;");
+  });
+
+  it("il ne s affiche qu au responsable, qui seul peut accepter", () => {
+    // Montrer a un employe un bandeau qu il ne peut pas resoudre est du bruit.
+    expect(BANDEAU).toContain('org.role === "OWNER" || org.role === "ADMIN"');
+  });
+
+  it("il mene au reglage, il ne decide rien tout seul", () => {
+    // L acceptation reste un geste de l artisan. Le bandeau demande, il ne
+    // signe pas a sa place.
+    expect(BANDEAU).toContain('href="/app/sophie/enregistrement"');
+    expect(BANDEAU).not.toContain("recording_policy_accepted_at:");
+    expect(BANDEAU).not.toContain("update");
+  });
+
+  it("il est pose avant le contenu, pas enfoui dans un ecran", () => {
+    const avantContenu = LAYOUT.slice(0, LAYOUT.indexOf("<main"));
+    expect(avantContenu).toContain("<BandeauEnregistrement");
+  });
+});

@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.58.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
+**Version** 0.59.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -1332,3 +1332,44 @@ Elle avait raison. « Actif par defaut » ne veut pas dire « vrai par defaut da
 la colonne » : ca veut dire que l inscription ecrit les deux colonnes ensemble.
 
 Sans `scripts/base-locale.sh`, cette erreur partait en production.
+
+
+## Lecon de la 0.59.0 — `as Type` est une affirmation, pas une verification
+
+`my_organizations()` rendait six colonnes. `MyOrganizationRow` en declarait
+dix-sept. Les onze autres valaient `undefined` depuis le premier jour, et rien
+ne l a dit.
+
+    const organizations = (data ?? []) as MyOrganizationRow[];
+
+TypeScript croit le developpeur sur parole. La forme reelle n existe qu a
+l execution, dans PostgreSQL.
+
+### Pourquoi c etait grave
+
+`undefined !== null` vaut VRAI. `canEnableRecording()` teste exactement ca :
+elle repondait « charte acceptee » pour TOUTES les entreprises, y compris
+celles qui n avaient jamais rien accepte. Un garde-fou juridique donnait la
+mauvaise reponse, partout, sans erreur.
+
+### La regle
+
+Toute fonction SQL dont le resultat est converti vers un type TypeScript doit
+avoir un test qui compare les deux listes de colonnes. Modele :
+`tests/my-organizations.test.ts` — il lit la signature dans la migration, lit
+l interface dans `database.ts`, et les compare triees.
+
+A appliquer aux autres RPC convertis de la meme facon. Pour les trouver :
+
+    grep -rn "as [A-Z][A-Za-z]*Row\[\]" src/
+
+### Et la lecon commune aux deux bugs du 10 decembre
+
+Enregistrement jamais actif (ADR-062) : un garde-fou qui faisait son travail.
+Colonnes manquantes (ADR-063) : un type qui mentait.
+
+Les deux avaient la meme forme — correct cote code, faux cote utilisateur,
+aucune erreur. Chercher une exception dans les journaux n aurait rien donne.
+
+**Quand une fonctionnalite ne marche pas et que rien ne casse, le suspect n est
+pas une panne : c est une hypothese que personne n a jamais verifiee.**

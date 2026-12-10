@@ -2428,3 +2428,77 @@ Le texte de l'annonce doit être validé par un avocat, pour la Belgique et pour
 la France. La consigne à lui donner n'est pas « ce texte est-il bon » mais
 **« quelle est la version la plus courte qui soit en règle »** : plus l'annonce
 est courte, moins l'appel sonne comme une notice juridique.
+
+## ADR-063 — Une fonction SQL et le type qui la lit se vérifient l'un contre l'autre
+
+**Date** : 2026-12-10 · **Statut** : accepté
+
+### Le bug
+
+L'artisan coche « conserver l'enregistrement de mes appels », choisit une
+durée, clique. Le message confirme. Les cases reviennent décochées. Il
+actualise : toujours décochées.
+
+L'écriture en base marchait. C'est la **lecture** qui était fausse.
+
+`my_organizations()` rendait six colonnes :
+
+```
+organization_id, name, slug, role, onboarding_step, onboarding_completed_at
+```
+
+`MyOrganizationRow` en déclarait dix-sept, dont `recording_enabled`,
+`audio_retention_days`, `recording_policy_accepted_at` et
+`is_test_organization`. **Les onze autres valaient `undefined` depuis le
+premier jour.**
+
+### Pourquoi c'était pire qu'un écran qui ne se souvient pas
+
+`undefined !== null` vaut **vrai**.
+
+`canEnableRecording()` teste `recording_policy_accepted_at !== null`. Elle
+répondait donc « la charte est acceptée » pour **toutes** les entreprises, y
+compris celles qui n'avaient jamais rien accepté. Un garde-fou juridique
+retournait la mauvaise réponse, sans la moindre erreur, sur tous les écrans qui
+l'appellent.
+
+Le bandeau ajouté le matin même ne s'affichait jamais, pour la même raison.
+
+### Pourquoi le compilateur n'a rien dit
+
+```ts
+const organizations = (data ?? []) as MyOrganizationRow[];
+```
+
+Une conversion de ce genre n'est pas une vérification : c'est une
+**affirmation**. TypeScript croit le développeur sur parole, et il n'a rien à
+vérifier — la forme réelle n'existe qu'à l'exécution, dans PostgreSQL.
+
+### La décision
+
+Toute fonction SQL dont le résultat est converti vers un type TypeScript doit
+avoir un test qui **compare les deux listes de colonnes**.
+`tests/my-organizations.test.ts` lit la signature dans la migration, lit
+l'interface dans `database.ts`, et les compare triées. Un écart tombe au test,
+pas six semaines plus tard sur un écran.
+
+Le même fichier fige, dans un test d'une ligne, la raison pour laquelle le bug
+était invisible :
+
+```ts
+expect(absente !== null).toBe(true);  // ce que le garde-fou répondait
+expect(null !== null).toBe(false);    // ce qu'il aurait dû répondre
+```
+
+### Ce que ça dit de la méthode
+
+Deux bugs de la semaine ont la même forme : un comportement **correct** du
+point de vue du code, et **faux** du point de vue de l'utilisateur, sans
+aucune erreur pour le signaler.
+
+L'enregistrement qui ne s'activait pas (ADR-062) était un garde-fou qui faisait
+son travail. Celui-ci est un type qui mentait. Dans les deux cas, chercher une
+exception dans les journaux n'aurait rien donné.
+
+Quand une fonctionnalité ne marche pas et que rien ne casse, le suspect n'est
+pas une panne : c'est une hypothèse que personne n'a jamais vérifiée.

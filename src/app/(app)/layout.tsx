@@ -2,6 +2,7 @@ import { requireOrganization } from "@/lib/auth/session";
 import { AppHeader } from "@/components/nav/app-header";
 import { BottomNav } from "@/components/nav/bottom-nav";
 import { alertesNonLues, etatLigneZeli } from "@/lib/crm/queries";
+import { BandeauEnregistrement } from "./bandeau-enregistrement";
 
 /**
  * Rendu dynamique obligatoire : cette page dépend de la session de
@@ -37,6 +38,10 @@ export default async function AppLayout({
         enEssai={ligne.raison === "LIGNE_ESSAI"}
         alertes={alertes}
       />
+      {/* Avant le contenu, parce qu'une entreprise qui n'enregistre rien ne
+          le sait pas et ne le cherchera pas. Il disparaît dès que l'accord
+          est donné. */}
+      <BandeauEnregistrement org={activeOrganization} />
       <main className="mx-auto max-w-2xl px-4 pb-navbar pt-4">{children}</main>
       <BottomNav />
     </div>

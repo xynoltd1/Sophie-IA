@@ -3,6 +3,64 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.59.0] — 2026-12-10 — Le type mentait sur ce que la base rendait
+
+Signalé dans la foulée de la 0.58.0 : on coche « conserver l'enregistrement »,
+on choisit une durée, on clique. Le message confirme. **Les cases reviennent
+décochées**, et actualiser n'y change rien.
+
+L'écriture marchait. C'est la lecture qui était fausse.
+
+`my_organizations()` rendait **six** colonnes. Le type `MyOrganizationRow` en
+déclarait **dix-sept**. Les onze autres valaient `undefined` depuis le premier
+jour.
+
+### Pourquoi c'était plus grave qu'un écran qui oublie
+
+`undefined !== null` vaut **vrai**.
+
+`canEnableRecording()` teste exactement ça. Elle répondait donc « la charte est
+acceptée » pour **toutes** les entreprises, y compris celles qui n'avaient
+jamais rien accepté. Un garde-fou juridique donnait la mauvaise réponse, sans
+erreur, partout où il était appelé.
+
+Et le bandeau ajouté le matin même ne s'affichait jamais, pour la même raison.
+
+### Pourquoi rien ne l'avait attrapé
+
+```ts
+const organizations = (data ?? []) as MyOrganizationRow[];
+```
+
+Ce n'est pas une vérification, c'est une affirmation. TypeScript croit sur
+parole : la forme réelle n'existe qu'à l'exécution, dans PostgreSQL.
+
+### Ce qui change
+
+La migration 0056 fait rendre à `my_organizations()` les quatorze colonnes que
+le code lui réclame. Et `tests/my-organizations.test.ts` compare désormais la
+signature SQL et l'interface TypeScript, triées : un écart tombe au test.
+
+Changer le type de retour exige un `drop`, et un `drop` efface les droits. Le
+`grant` est redonné dans la même migration — sans lui, la fonction existe et
+personne ne peut l'appeler, et l'application se vide sans message d'erreur.
+
+### Vérifié
+
+782 tests, 22 ignorés — typecheck, lint, audit et build verts. 57 migrations
+sur un vrai PostgreSQL 16, avec le parcours `09_colonnes_mes_entreprises.sql`
+qui lit la politique d'enregistrement de deux entreprises et vérifie qu'une
+entreprise sans acceptation rend bien `NULL`, et non une colonne absente.
+
+### La leçon, pour les deux bugs de la journée
+
+Les deux avaient la même forme : un comportement **correct** côté code, **faux**
+côté utilisateur, et **aucune erreur** pour le signaler. Chercher une exception
+dans les journaux n'aurait rien donné ni pour l'un ni pour l'autre.
+
+Quand une fonctionnalité ne marche pas et que rien ne casse, le suspect n'est
+pas une panne : c'est une hypothèse que personne n'a jamais vérifiée (ADR-063).
+
 ## [0.58.0] — 2026-12-10 — Les appels seront enfin enregistrés
 
 **Cinquante appels en base, et aucun audio.** Sur les cinquante,
@@ -73,12 +131,28 @@ appliquées sur un vrai PostgreSQL 16, avec le parcours
 refusé aussi, une entreprise sans acceptation n'enregistre rien, et le drapeau
 d'essai reste ignoré hors organisation d'essai.
 
+### Et les entreprises déjà créées
+
+Elles n'ont pas de date d'acceptation, et aucune migration ne leur en écrira :
+cette colonne porte un fait, pas un réglage.
+
+Mais ne rien faire les laisserait dans la situation qu'on vient de corriger —
+un logiciel qui n'enregistre rien, sans dire pourquoi. Alors on demande. Un
+bandeau en haut de l'application, pour le responsable seulement :
+
+> **Les appels ne sont pas encore enregistrés.**
+> Zeli répond, mais aucun audio n'est conservé : il manque votre accord. Sans
+> lui, vous ne pouvez pas réécouter ce qu'un client a dit.
+> [ Activer l'enregistrement ]
+
+Il mène au réglage ; il ne signe rien à la place de l'artisan. Il disparaît dès
+que l'accord est donné. Aucune requête de plus : l'état d'acceptation et le
+rôle sont déjà dans la session.
+
 ### À faire de ton côté
 
-Pousser et laisser Vercel déployer. Puis, pour **Cabinet dentaire Dupont** qui
-existe déjà : Zeli → Enregistrement des appels, accepter et choisir la durée.
-Les entreprises déjà créées ne sont pas touchées par la migration — une date
-d'acceptation ne se fabrique pas.
+Pousser et laisser Vercel déployer. Le bandeau apparaîtra alors sur **Cabinet
+dentaire Dupont** : clique dessus, accepte, choisis la durée.
 
 ## [0.57.0] — 2026-12-10 — Le réveil pendant la phrase d'accueil
 
