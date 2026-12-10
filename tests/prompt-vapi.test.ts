@@ -195,3 +195,27 @@ describe("prompt du fournisseur vocal", () => {
     }
   });
 });
+
+describe("ce que Zeli repond sur elle-meme", () => {
+  it("elle dit qu elle est une assistante virtuelle, et ne transmet pas la question", () => {
+    // Appel du 10 decembre 2026 : « tu as une IA ? ». Zeli a repondu « je n ai
+    // pas d informations precises sur ce sujet », a appele
+    // get_business_information, puis a cree une TACHE pour que le docteur
+    // rappelle le client au sujet de l intelligence artificielle.
+    //
+    // La regle « quand tu ne sais pas, transmets » avait avale une question
+    // dont elle connaissait la reponse. Une consigne qui porte sur l entreprise
+    // doit dire qu elle porte sur l entreprise.
+    expect(PROMPT).toContain("CE QUE TU ES");
+    expect(PROMPT).toContain("tu es une assistante virtuelle");
+    expect(PROMPT).toContain("ne crée jamais de tâche");
+    expect(PROMPT).toContain("Cette règle ne porte que sur l'entreprise");
+  });
+
+  it("l ordre compte : ce qu elle est vient avant ce qu elle ignore", () => {
+    expect(PROMPT.indexOf("CE QUE TU ES")).toBeGreaterThan(0);
+    expect(PROMPT.indexOf("CE QUE TU ES")).toBeLessThan(
+      PROMPT.indexOf("CE QUE TU NE SAIS PAS"),
+    );
+  });
+});

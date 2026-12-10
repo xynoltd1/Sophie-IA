@@ -38,8 +38,11 @@ describe("l agenda se rafraichit au debut de l appel", () => {
     // conversation. L appelant entendait le silence pendant tout ce temps.
     // C etait la plus longue attente du parcours.
     expect(ASSISTANT).toContain("after(async () => {");
+    // Tout le bloc, pas ses premiers caracteres : depuis la 0.57.0 le reveil
+    // de la fonction des outils passe devant, et une tranche fixe se casse
+    // des qu on ajoute quelque chose.
     const bloc = ASSISTANT.slice(ASSISTANT.indexOf("after(async () => {"));
-    expect(bloc.slice(0, 500)).toContain("ensureCalendarFresh");
+    expect(bloc).toContain("ensureCalendarFresh");
   });
 
   it("deplacer n est pas supprimer : l outil verifie toujours", () => {
@@ -76,7 +79,7 @@ describe("l agenda se rafraichit au debut de l appel", () => {
 
   it("un prechauffage rate est signale, pas avale", () => {
     const bloc = ASSISTANT.slice(ASSISTANT.indexOf("after(async () => {"));
-    expect(bloc.slice(0, 900)).toContain("prechauffage-appel");
+    expect(bloc).toContain("prechauffage-appel");
   });
 });
 

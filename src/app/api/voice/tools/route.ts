@@ -37,6 +37,63 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  *    est lue depuis la configuration de l'assistant, que nous avons créée
  *    nous-mêmes, et jamais depuis les arguments de l'outil.
  */
+/**
+ * Réveil de la fonction, avant que Zeli en ait besoin.
+ *
+ * ## Pourquoi cet endpoint existe
+ *
+ * Mesure d'un vrai appel téléphonique du 10 décembre 2026 :
+ *
+ *   identify_caller .............. 1,45 s   (fonction froide)
+ *   check_availability ........... 2,09 s   (fonction froide)
+ *   get_business_information ..... 0,74 s   (fonction chaude)
+ *   create_task .................. 0,75 s   (fonction chaude)
+ *
+ * Les deux derniers ont été appelés à deux secondes d'intervalle. Même code,
+ * même base, même réseau : la seule différence est que la fonction était déjà
+ * réveillée. Le travail de la 0.54.0 — sept allers-retours ramenés à trois —
+ * donne bien 0,75 seconde. Ce qui reste, environ 1,3 seconde, est le démarrage
+ * à froid, et il est payé par le PREMIER outil de chaque appel : celui qui
+ * arrive quand le client vient de poser sa question.
+ *
+ * Alors on ne le paie plus pendant la conversation. Au début de l'appel, dès
+ * que le fournisseur demande la configuration de l'assistant, le serveur se
+ * réveille lui-même. La phrase d'accueil dure deux secondes : largement de
+ * quoi démarrer une fonction.
+ *
+ * ## Pourquoi un GET, et pourquoi il demande quand même le secret
+ *
+ * Sur Vercel, chaque route est sa propre fonction : réveiller
+ * `/api/voice/tools/manifest` ne réveille pas `/api/voice/tools`. Il faut donc
+ * frapper CETTE route, et un GET est le seul verbe qui ne risque rien — il ne
+ * lit aucun corps, ne touche à aucune donnée, ne consigne rien.
+ *
+ * Le secret reste exigé malgré tout. Un endpoint sans authentification, même
+ * sans donnée, est une surface : il confirme ce qui tourne ici et invite à
+ * essayer. Le coût de le protéger est nul, puisque le serveur connaît déjà le
+ * secret.
+ */
+export async function GET(request: NextRequest) {
+  const headers: Record<string, string> = {};
+  request.headers.forEach((value, key) => {
+    headers[key] = value;
+  });
+
+  let authentique = false;
+  try {
+    authentique = new VapiVoiceProvider().verifyRequest({ rawBody: "", headers });
+  } catch {
+    authentique = false;
+  }
+
+  if (!authentique) {
+    return new NextResponse(null, { status: 401 });
+  }
+
+  // Rien à dire. La fonction est debout, c'était tout l'intérêt.
+  return new NextResponse(null, { status: 204 });
+}
+
 export async function POST(request: NextRequest) {
   // Le corps brut, et non un objet re-sérialisé : la signature porte sur les
   // octets exacts reçus.

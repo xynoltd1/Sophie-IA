@@ -7,6 +7,7 @@ import {
   reponseRefus,
 } from "@/lib/sophie/assistant-response";
 import { reglages } from "@/lib/config/platform";
+import { publicEnv } from "@/lib/env";
 import { signalerErreurFournisseur } from "@/lib/platform/errors";
 import { consignerRefusWebhook } from "@/lib/providers/voice/authentification";
 import { ensureCalendarFresh } from "@/lib/providers/calendar/service";
@@ -136,6 +137,21 @@ export async function POST(request: NextRequest) {
     // malgre tout, il synchronise comme avant. Aucun creneau n est propose
     // sur une information ancienne.
     after(async () => {
+      // Réveiller la fonction des outils PENDANT la phrase d'accueil.
+      //
+      // Mesure du 10 décembre 2026, sur un vrai appel : le premier outil
+      // appelé prend 1,45 à 2,09 seconde, le troisième 0,74. Même code, même
+      // base — la fonction était simplement déjà debout. Le démarrage à froid
+      // coûte environ 1,3 seconde, et il tombe toujours sur le premier outil,
+      // c'est-à-dire juste après la première question du client.
+      //
+      // La phrase d'accueil dure deux secondes. On s'en sert.
+      //
+      // Un échec ici n'est jamais signalé : ce n'est pas une panne, seulement
+      // un réveil manqué. L'appel se déroulera comme avant, un peu plus
+      // lentement. Lever une alerte pour ça noierait les vraies.
+      void reveillerLesOutils();
+
       try {
         await ensureCalendarFresh(accueil.organizationId);
       } catch (cause) {
@@ -161,6 +177,37 @@ export async function POST(request: NextRequest) {
 
     // Le client est au bout du fil. On préfère une phrase honnête à un silence.
     return NextResponse.json(reponseRefus("PANNE"));
+  }
+}
+
+/**
+ * Frappe la route des outils pour la sortir du sommeil.
+ *
+ * Sur Vercel, chaque route est sa propre fonction : réveiller le manifeste ne
+ * réveille pas les outils. Il faut frapper exactement l'adresse que le
+ * fournisseur utilisera.
+ *
+ * Deux secondes au maximum. Au-delà, la phrase d'accueil est finie et le
+ * réveil n'a plus d'intérêt : mieux vaut lâcher que retenir une ressource.
+ */
+async function reveillerLesOutils(): Promise<void> {
+  const secret = process.env.VOICE_WEBHOOK_SECRET?.trim();
+  if (!secret) return;
+
+  const base = publicEnv().NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
+  if (base.includes("localhost")) return;
+
+  const abandon = AbortSignal.timeout(2_000);
+
+  try {
+    await fetch(`${base}/api/voice/tools`, {
+      method: "GET",
+      headers: { "x-vapi-secret": secret },
+      signal: abandon,
+      cache: "no-store",
+    });
+  } catch {
+    /* un réveil manqué n'est pas une panne : l'appel se poursuit */
   }
 }
 

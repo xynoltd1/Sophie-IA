@@ -2273,3 +2273,58 @@ livraison qui touche aux outils.**
 Deux corrections ont été écrites pour mieux expliquer une consigne à un modèle
 qui n'avait pas le paramètre nécessaire. La question « en a-t-il les moyens ? »
 vient avant la question « comprend-il ? ».
+
+## ADR-061 — Le démarrage à froid se paie pendant la phrase d'accueil
+
+**Date** : 2026-12-10 · **Statut** : accepté
+
+### La mesure
+
+Vrai appel téléphonique du 10 décembre 2026 :
+
+| Outil | Temps | État de la fonction |
+|---|---|---|
+| `identify_caller` | 1,45 s | froide |
+| `check_availability` | 2,09 s | froide |
+| `get_business_information` | **0,74 s** | chaude |
+| `create_task` | **0,75 s** | chaude |
+
+Les deux derniers sont partis à deux secondes d'intervalle. Même code, même
+base, même réseau. La seule différence est que la fonction tournait déjà.
+
+### Ce que ça règle
+
+La 0.54.0 avait ramené sept allers-retours vers la base à trois. Le gain
+n'apparaissait pas dans les mesures, et j'avais écrit que mon estimation était
+fausse. Elle ne l'était pas : **0,75 seconde est exactement ce qui était
+annoncé**. Ce qui masquait le gain, c'est que chaque mesure portait sur un
+premier appel d'outil, donc sur une fonction froide.
+
+Le démarrage à froid coûte environ 1,3 seconde, et il tombe toujours sur le
+**premier** outil de l'appel — juste après la première question du client, au
+pire moment possible.
+
+### La décision
+
+Au début de l'appel, dès que le fournisseur demande la configuration de
+l'assistant, le serveur se réveille lui-même : un `GET` sur
+`/api/voice/tools`, lancé dans `after()`, pendant que la phrase d'accueil se
+joue. Deux secondes suffisent largement à démarrer une fonction.
+
+Trois précautions :
+
+- **Il faut frapper cette route exactement.** Sur Vercel chaque route est sa
+  propre fonction : réveiller `/api/voice/tools/manifest` ne réveille pas
+  `/api/voice/tools`.
+- **Le `GET` exige le secret** et répond `204` avec un corps vide. Un endpoint
+  sans authentification, même sans donnée, est une surface.
+- **Un réveil manqué ne déclenche aucune alerte.** Ce n'est pas une panne :
+  l'appel se déroule comme avant, un peu plus lentement. Alerter pour ça
+  noierait les vraies pannes.
+
+### La leçon de méthode
+
+Une optimisation jugée inutile l'était peut-être simplement **masquée par une
+autre**. Avant d'annoncer qu'un correctif n'a rien donné, vérifier que les deux
+mesures sont comparables. Ici, comparer un premier appel d'outil à un
+troisième ne mesurait pas le même système.

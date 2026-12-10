@@ -9,7 +9,7 @@
 
 ## Où en est le projet
 
-**Version** 0.56.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
+**Version** 0.57.0 · **Phases 0 à 7 écrites ; trois fonctions majeures jamais exercées en réel** · **Vérifié le 2026-12-09**
 
 > **La console d'administration, le référencement et la mesure de fréquentation ont
 > leurs propres documents** : `docs/ADMIN_DASHBOARD.md`, `docs/SEO.md`,
@@ -1246,3 +1246,41 @@ Et pour tout relire d un coup, depuis le PC de l utilisatrice :
 le trouve PAS — l erreur a ete faite le 9 decembre, et le secret a du etre
 change aux dix endroits. Masquer `x-vapi-secret` explicitement, ou ne jamais
 sortir ce fichier de la machine.
+
+
+## Lecon de la 0.57.0 — comparer deux mesures comparables
+
+Le 9 decembre, j ai annonce que la reduction des allers-retours (0.54.0)
+n avait rien donne : `check_availability` restait a 1,9 seconde.
+
+C etait faux. Le 10 decembre, le meme appel a montre :
+
+    identify_caller .............. 1,45 s   fonction froide
+    check_availability ........... 2,09 s   fonction froide
+    get_business_information ..... 0,74 s   fonction chaude
+    create_task .................. 0,75 s   fonction chaude
+
+Les deux derniers sont partis a deux secondes d intervalle. **0,75 seconde,
+c est exactement ce que la 0.54.0 annoncait.**
+
+Toutes mes mesures precedentes portaient sur le PREMIER outil de l appel, donc
+sur une fonction Vercel qui venait de demarrer. Je comparais un demarrage a
+froid a un demarrage a froid, et j en concluais que le code n avait pas change.
+
+### Le reflexe a garder
+
+Avant de declarer qu un correctif n a rien donne, verifier que les deux
+mesures portent sur le meme systeme dans le meme etat. Sur Vercel, « premier
+appel » et « troisieme appel » ne sont pas le meme systeme : il y a environ
+1,3 seconde de demarrage entre les deux.
+
+Et un corollaire : une optimisation jugee inutile peut etre simplement masquee
+par un cout plus gros qui n a pas encore ete nomme.
+
+### Ou le demarrage a froid se paie maintenant
+
+Pendant la phrase d accueil, pas pendant la conversation. La route
+`/api/voice/assistant` lance un `GET` sur `/api/voice/tools` dans `after()`.
+
+Il faut frapper CETTE route : sur Vercel chaque route est sa propre fonction,
+donc reveiller `/api/voice/tools/manifest` ne reveille pas `/api/voice/tools`.

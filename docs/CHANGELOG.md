@@ -3,6 +3,73 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Versionnement sémantique.
 
+## [0.57.0] — 2026-12-10 — Le réveil pendant la phrase d'accueil
+
+Hier j'ai écrit que mon travail sur les allers-retours n'avait rien donné.
+**C'était faux**, et la mesure d'aujourd'hui le prouve.
+
+| Outil | Temps | État de la fonction |
+|---|---|---|
+| `identify_caller` | 1,45 s | froide |
+| `check_availability` | 2,09 s | froide |
+| `get_business_information` | **0,74 s** | chaude |
+| `create_task` | **0,75 s** | chaude |
+
+Les deux derniers sont partis à deux secondes d'intervalle. Même code, même
+base. **0,75 seconde, c'est exactement ce que la 0.54.0 avait annoncé.**
+
+Ce qui masquait le gain : chaque mesure précédente portait sur le premier outil
+de l'appel, donc sur une fonction qui venait de démarrer. Le démarrage à froid
+coûte environ 1,3 seconde, et il tombe toujours sur ce premier outil — juste
+après la première question du client.
+
+### Ce qui change
+
+Au début de l'appel, le serveur se réveille lui-même pendant que la phrase
+d'accueil se joue. Quand Zeli appelle son premier outil, la fonction est déjà
+debout.
+
+Le réveil n'est jamais attendu, abandonne au bout de deux secondes, exige le
+secret, répond `204` avec un corps vide, et ne déclenche aucune alerte s'il
+rate : ce n'est pas une panne (ADR-061).
+
+### Et les blancs sont réglés
+
+Mesures du même appel, après avoir retiré `smartEndpointingPlan` et réglé
+l'attente après une ponctuation à 0,8 s :
+
+| | 8 déc | 9 déc (0,4 s) | **10 déc (0,8 s)** |
+|---|---|---|---|
+| après une phrase | 1,56 – 2,48 s | 1,44 – 2,16 s | **1,32 – 1,98 s** |
+| après un nombre | 2,58 s | 2,58 s | **1,80 s** |
+| coupures de parole | 0 | **3** | **0** |
+
+À 0,4 s Zeli coupait la cliente trois fois en quinze secondes. À 0,8 s, plus
+aucune coupure et les blancs restent au plus bas.
+
+### Zeli savait ce qu'elle était, et l'a quand même transmis au docteur
+
+Même appel : « tu as une IA ? ». Elle a répondu « je n'ai pas d'informations
+précises sur ce sujet », appelé `get_business_information`, puis créé une
+**tâche** pour que le docteur rappelle le client au sujet de l'intelligence
+artificielle.
+
+La règle « quand tu ne sais pas, transmets » avait avalé une question dont elle
+connaissait la réponse. Le prompt porte maintenant une section `CE QUE TU ES`,
+placée **avant** `CE QUE TU NE SAIS PAS`, et cette dernière dit explicitement
+qu'elle ne porte que sur l'entreprise.
+
+### Vérifié
+
+765 tests, 22 ignorés — typecheck, lint, audit et build verts. Dix nouveaux cas
+exécutent la route de réveil : secret exigé, `204` à corps vide, `401` sans
+secret.
+
+### À faire de ton côté
+
+Pousser, laisser Vercel déployer, puis recoller `docs/VAPI_PROMPT.md` dans
+Vapi. Et changer le nom : elle s'appelle toujours « Sophie » (Zeli → Accueil).
+
 ## [0.56.0] — 2026-12-09 — Les outils chez Vapi étaient vieux
 
 La configuration réelle de Vapi a été relue en entier pour la première fois.
